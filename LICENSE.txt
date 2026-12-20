@@ -1,0 +1,30 @@
+Incoming-BG (IncCallout)
+Copyright (c) 2026 Sharpedge_Gaming. All Rights Reserved.
+
+This addon, including its source code, artwork, icons, sounds and
+documentation, is the property of Sharpedge_Gaming.
+
+You may download, install and use this addon for your own personal,
+non commercial play of World of Warcraft.
+
+Without prior written permission from the author, you may not:
+
+  1. Copy, reupload or redistribute this addon, in whole or in part,
+     on any website, launcher, addon pack or other service.
+  2. Modify this addon and distribute the modified version.
+  3. Use any part of the source code, artwork or other assets in
+     another addon or project.
+  4. Sell this addon or include it in anything that is sold.
+  5. Remove or change this notice or the author credits.
+
+The official download is on CurseForge, published by Sharpedge_Gaming.
+Copies found anywhere else are not authorized.
+
+THIS ADDON IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THIS ADDON.
+
+World of Warcraft is a trademark of Blizzard Entertainment, Inc.
+This addon is not affiliated with or endorsed by Blizzard Entertainment.
+
+For permission requests, contact Sharpedge_Gaming through CurseForge.

@@ -2,6 +2,7 @@
 -- Window button scripts, minimap button and the settings panel.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local APP_NAME = S.APP_NAME
@@ -37,8 +38,8 @@ end)
 pvpStatsButton:SetScript("OnEnter", function(self)
     if addonNamespace.IncDB and addonNamespace.IncDB.showButtonTooltips == false then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("PVP Stats", nil, nil, nil, nil, true)
-    GameTooltip:AddLine("Honor, Conquest, ratings, and battleground records for all your characters.", 1, 1, 1, true)
+    GameTooltip:SetText(T("PVP Stats"), nil, nil, nil, nil, true)
+    GameTooltip:AddLine(T("Honor, Conquest, ratings, and battleground records for all your characters."), 1, 1, 1, true)
     GameTooltip:Show()
 end)
 pvpStatsButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -46,11 +47,11 @@ pvpStatsButton:SetScript("OnLeave", GameTooltip_Hide)
 shareButton:SetScript("OnEnter", function(self)
     if addonNamespace.IncDB and addonNamespace.IncDB.showButtonTooltips == false then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Share Incoming-BG Addon", 1, 1, 1)
+    GameTooltip:SetText(T("Share Incoming-BG Addon"), 1, 1, 1)
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Let your teammates know about Incoming-BG!", 0, 1, 0, true)
-    GameTooltip:AddLine("In a battleground: sends to instance chat.", 1, 1, 1, true)
-    GameTooltip:AddLine("Outside PvP: sends in /say.", 1, 1, 1, true)
+    GameTooltip:AddLine(T("Let your teammates know about Incoming-BG!"), 0, 1, 0, true)
+    GameTooltip:AddLine(T("In a battleground: sends to instance chat."), 1, 1, 1, true)
+    GameTooltip:AddLine(T("Outside PvP: sends in /say."), 1, 1, 1, true)
     GameTooltip:Show()
 end)
 shareButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -93,7 +94,7 @@ end
 
 local function ToggleMainWindow()
     if InCombatLockdown() then
-        print(CHAT_TAG .. "The window can't be shown or hidden during combat.")
+        print(CHAT_TAG .. T("The window can't be shown or hidden during combat."))
         return
     end
     local show = not IncCallout:IsShown()
@@ -123,10 +124,10 @@ local ldbObject = LDB:NewDataObject(APP_NAME, {
     end,
     OnTooltipShow = function(tooltip)
         tooltip:AddLine("|cff00ff00Incoming-BG|r")
-        tooltip:AddLine("|cffffff00Left Click:|r Toggle the main window", 1, 1, 1)
-        tooltip:AddLine("|cffffff00Shift Left Click:|r Toggle the battleground map", 1, 1, 1)
-        tooltip:AddLine("|cffffff00Middle Click:|r Toggle the battleground map", 1, 1, 1)
-        tooltip:AddLine("|cffffff00Right Click:|r Open settings", 1, 1, 1)
+        tooltip:AddLine("|cffffff00" .. T("Left Click:") .. "|r " .. T("Toggle the main window"), 1, 1, 1)
+        tooltip:AddLine("|cffffff00" .. T("Shift Left Click:") .. "|r " .. T("Toggle the battleground map"), 1, 1, 1)
+        tooltip:AddLine("|cffffff00" .. T("Middle Click:") .. "|r " .. T("Toggle the battleground map"), 1, 1, 1)
+        tooltip:AddLine("|cffffff00" .. T("Right Click:") .. "|r " .. T("Open settings"), 1, 1, 1)
     end,
 })
 
@@ -145,9 +146,9 @@ end
 function IncomingBG_OnAddonCompartmentEnter(_, frame)
     GameTooltip:SetOwner(frame or UIParent, "ANCHOR_LEFT")
     GameTooltip:AddLine("|cff00ff00Incoming-BG|r")
-    GameTooltip:AddLine("|cffffff00Left Click:|r Open settings", 1, 1, 1)
-    GameTooltip:AddLine("|cffffff00Right Click:|r Toggle the main window", 1, 1, 1)
-    GameTooltip:AddLine("|cffffff00Shift Left Click:|r Toggle the battleground map", 1, 1, 1)
+    GameTooltip:AddLine("|cffffff00" .. T("Left Click:") .. "|r " .. T("Open settings"), 1, 1, 1)
+    GameTooltip:AddLine("|cffffff00" .. T("Right Click:") .. "|r " .. T("Toggle the main window"), 1, 1, 1)
+    GameTooltip:AddLine("|cffffff00" .. T("Shift Left Click:") .. "|r " .. T("Toggle the battleground map"), 1, 1, 1)
     GameTooltip:Show()
 end
 
@@ -187,6 +188,20 @@ local MESSAGE_GROUPS = {
 }
 
 local messageArgs = {
+    englishPlaces = {
+        type = "toggle", name = "Base Names in English", order = 0.5, width = "full",
+        desc = "Calls name every base in English, like Blacksmith and Lumber Mill, so players on every game language understand them. Turn it off to send the names your game uses.",
+        hidden = function()
+            local l = GetLocale and GetLocale() or "enUS"
+            return l == "enUS" or l == "enGB"
+        end,
+        get = function() return addonNamespace.IncDB.englishPlaces ~= false end,
+        set = function(_, v)
+            addonNamespace.IncDB.englishPlaces = v
+            RebuildMacros()
+            AceConfigRegistry:NotifyChange(APP_NAME)
+        end,
+    },
     randomMode = {
         type = "toggle", name = "Random Messages", order = 0, width = "full",
         desc = "Each button picks a random message from its list instead of the one selected below, and rolls a new one after every call. Custom messages are always used as written. Messages can't change during combat, so a new roll waits for combat to end.",
@@ -205,7 +220,7 @@ for order, group in ipairs(MESSAGE_GROUPS) do
         args = {
             predefined = {
                 type = "select", name = "Predefined", order = 1,
-                desc = "Select the message for the '" .. group.button .. "' button.",
+                desc = addonNamespace.TF("Select the message for the '%s' button.", addonNamespace.T(group.button)),
                 values = buttonMessages[key],
                 disabled = function() return addonNamespace.IncDB.randomMessages end,
                 get = function() return addonNamespace.IncDB[key .. "Index"] end,
@@ -275,7 +290,7 @@ end
 
 local function GridMessageChanged()
     RebuildMacros()
-    if InCombatLockdown() then print(CHAT_TAG .. "Grid messages will update when combat ends.") end
+    if InCombatLockdown() then print(CHAT_TAG .. T("Grid messages will update when combat ends.")) end
 end
 
 local gridMessageArgs = {}
@@ -296,7 +311,9 @@ for order, group in ipairs(GRID_MESSAGE_GROUPS) do
             },
             custom = {
                 type = "input", name = "Custom", order = 2,
-                desc = "Write your own. Use {base} where the base name goes" .. (group.sample and " and {n} for how many are coming" or "") .. ". If you leave them out, they're added for you.",
+                desc = group.sample
+                    and addonNamespace.T("Write your own. Use {base} where the base name goes and {n} for how many are coming. If you leave them out, they're added for you.")
+                    or addonNamespace.T("Write your own. Use {base} where the base name goes. If you leave them out, they're added for you."),
                 get = function() return addonNamespace.IncDB.customMessages[key] end,
                 set = function(_, v)
                     addonNamespace.IncDB.customMessages[key] = v or ""
@@ -321,7 +338,7 @@ end
 local function ResetProfile()
     if addonNamespace.DB then
         addonNamespace.DB:ResetProfile()
-        print(CHAT_TAG .. "Settings reset to defaults.")
+        print(CHAT_TAG .. T("Settings reset to defaults."))
     end
 end
 
@@ -329,7 +346,7 @@ end
 local function ApplyButtonChange()
     ApplyAllAppearance()
     if InCombatLockdown() then
-        print(CHAT_TAG .. "The window will update when combat ends.")
+        print(CHAT_TAG .. T("The window will update when combat ends."))
     end
 end
 
@@ -549,7 +566,7 @@ local options = {
                         addonNamespace.IncDB.windowStyle = v
                         addonNamespace.IncDB.gridPromptAnswered = true
                         if not (S.BaseGrid and S.BaseGrid.ApplyStyle()) then
-                            print(CHAT_TAG .. "Your window style will change when combat ends.")
+                            print(CHAT_TAG .. T("Your window style will change when combat ends."))
                         end
                     end,
                 },
@@ -568,7 +585,7 @@ local options = {
                     get = function() return addonNamespace.IncDB.premadeMode end,
                     set = function(_, v)
                         if S.BaseGrid then S.BaseGrid.SetPremade(v) end
-                        if InCombatLockdown() then print(CHAT_TAG .. "The grid will update when combat ends.") end
+                        if InCombatLockdown() then print(CHAT_TAG .. T("The grid will update when combat ends.")) end
                     end,
                 },
                 gridMore = {
@@ -578,7 +595,7 @@ local options = {
                     set = function(_, v)
                         addonNamespace.IncDB.gridMore = v
                         RebuildMacros()
-                        if InCombatLockdown() then print(CHAT_TAG .. "The grid will update when combat ends.") end
+                        if InCombatLockdown() then print(CHAT_TAG .. T("The grid will update when combat ends.")) end
                     end,
                 },
                 gridShortCalls = {
@@ -597,7 +614,7 @@ local options = {
                     set = function(_, v)
                         addonNamespace.IncDB.gridTimers = v
                         RebuildMacros()
-                        if InCombatLockdown() then print(CHAT_TAG .. "The grid will update when combat ends.") end
+                        if InCombatLockdown() then print(CHAT_TAG .. T("The grid will update when combat ends.")) end
                     end,
                 },
                 gridTypeColors = {
@@ -693,7 +710,7 @@ local options = {
                         addonNamespace.IncDB.compactMode = v
                         ApplyAllAppearance()
                         if InCombatLockdown() then
-                            print(CHAT_TAG .. "Compact Mode will switch when combat ends.")
+                            print(CHAT_TAG .. T("Compact Mode will switch when combat ends."))
                         end
                     end,
                 },
@@ -705,7 +722,7 @@ local options = {
                         addonNamespace.IncDB.buttonsOnly = v
                         ApplyAllAppearance()
                         if InCombatLockdown() then
-                            print(CHAT_TAG .. "Buttons Only will switch when combat ends.")
+                            print(CHAT_TAG .. T("Buttons Only will switch when combat ends."))
                         end
                     end,
                 },
@@ -716,7 +733,7 @@ local options = {
                     set = function(_, v)
                         addonNamespace.IncDB.adaptButtons = v
                         if not RebuildMacros() then
-                            print(CHAT_TAG .. "Buttons will update when combat ends.")
+                            print(CHAT_TAG .. T("Buttons will update when combat ends."))
                         end
                     end,
                 },
@@ -850,6 +867,13 @@ local options = {
                     get = function() return addonNamespace.IncDB.showCarrierInfo ~= false end,
                     set = function(_, v) addonNamespace.IncDB.showCarrierInfo = v end,
                 },
+                carrierHealth = {
+                    type = "toggle", name = "Flag Carrier Health", order = 2.5, width = "full",
+                    desc = "Shows the flag carrier's health as a bar behind the carrier line on the main window: red for the enemy carrier, green for yours. It fades when the game can't see the carrier and goes away after a while.",
+                    disabled = function() return addonNamespace.IncDB.showCarrierInfo == false end,
+                    get = function() return addonNamespace.IncDB.carrierHealth ~= false end,
+                    set = function(_, v) addonNamespace.IncDB.carrierHealth = v end,
+                },
                 showFlagTimers = {
                     type = "toggle", name = "Flag Timers", order = 3, width = "full",
                     desc = "Shows how long each carrier has held the flag. After a capture, a faded flag on its spawn counts down until it comes back. The countdown is learned the first time a flag respawns on each map, so the very first capture shows \"Respawning\" instead.",
@@ -898,7 +922,7 @@ local options = {
                     get = function() return addonNamespace.IncDB.enemyPanel end,
                     set = function(_, v)
                         if InCombatLockdown() then
-                            print(CHAT_TAG .. "The Enemy Team panel can't be turned on or off during combat.")
+                            print(CHAT_TAG .. T("The Enemy Team panel can't be turned on or off during combat."))
                             return
                         end
                         addonNamespace.IncDB.enemyPanel = v
@@ -976,6 +1000,14 @@ local options = {
                     disabled = function() return not addonNamespace.IncDB.enemyPanel and not (addonNamespace.EnemyPanel and addonNamespace.EnemyPanel.IsTesting()) end,
                     get = function() return addonNamespace.IncDB.enemyPanelSpec ~= false end,
                     set = function(_, v) addonNamespace.IncDB.enemyPanelSpec = v end,
+                },
+                enemyPanelPremade = {
+                    type = "toggle", name = "Premade Warning", order = 3.5,
+                    desc = "Shows Premade? on the panel when five or more enemies come from the same realm, so they may be queued together. Hover the panel to see the realm. Retail only, since WoW Forever realms don't mix.",
+                    hidden = function() return addonNamespace.S.IS_FOREVER end,
+                    disabled = function() return not addonNamespace.IncDB.enemyPanel and not (addonNamespace.EnemyPanel and addonNamespace.EnemyPanel.IsTesting()) end,
+                    get = function() return addonNamespace.IncDB.enemyPanelPremade ~= false end,
+                    set = function(_, v) addonNamespace.IncDB.enemyPanelPremade = v end,
                 },
                 enemyPanelLocked = {
                     type = "toggle", name = "Lock Position", order = 4,
@@ -1316,6 +1348,57 @@ local options = {
 
 -- The grid's message groups go at the bottom of the Tactical Grid page
 for k, v in pairs(gridMessageArgs) do options.args.gridSettings.args[k] = v end
+
+-- Every name, description, header and menu choice shown in the settings goes
+-- through the translations. Font and texture names, and the chat messages,
+-- stay as they are.
+do
+    local T = addonNamespace.T
+    local function Wrap(f)
+        return function(...)
+            local r = f(...)
+            if type(r) == "string" then return T(r) end
+            return r
+        end
+    end
+    local function TranslateValues(opt)
+        if opt.dialogControl then return end
+        local v = opt.values
+        -- The chat message lists stay in English, like the messages themselves
+        if type(v) == "table" then
+            for _, list in pairs(buttonMessages) do
+                if list == v then return end
+            end
+        end
+        if type(v) == "table" then
+            local out = {}
+            for k, label in pairs(v) do out[k] = type(label) == "string" and T(label) or label end
+            opt.values = out
+        elseif type(v) == "function" then
+            opt.values = function(...)
+                local r = v(...)
+                if type(r) ~= "table" then return r end
+                local out = {}
+                for k, label in pairs(r) do out[k] = type(label) == "string" and T(label) or label end
+                return out
+            end
+        end
+    end
+    local function Walk(opt)
+        if type(opt) ~= "table" then return end
+        for _, field in ipairs({ "name", "desc", "confirmText" }) do
+            local x = opt[field]
+            if type(x) == "string" then opt[field] = T(x)
+            elseif type(x) == "function" then opt[field] = Wrap(x) end
+        end
+        if type(opt.confirm) == "string" then opt.confirm = T(opt.confirm) end
+        if opt.type == "select" or opt.type == "multiselect" then TranslateValues(opt) end
+        if type(opt.args) == "table" then
+            for _, child in pairs(opt.args) do Walk(child) end
+        end
+    end
+    Walk(options)
+end
 
 AceConfig:RegisterOptionsTable(APP_NAME, options)
 

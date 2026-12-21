@@ -2,6 +2,7 @@
 -- What's New window and profile sharing.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local CHAT_TAG = S.CHAT_TAG
@@ -19,19 +20,12 @@ local defaults = S.defaults
 -- Update WHATS_NEW_ID and WHATS_NEW for each release.
 -- ============================================================
 
-local WHATS_NEW_ID = "12.0.3"
+local WHATS_NEW_ID = "12.0.4"
 local WHATS_NEW = {
-    { "Capture Timers", "Every base on the Tactical Grid shows who holds it: a green bar for your team, red for the enemy. When the enemy is taking a base, its row glows red with a big countdown, and the bottom line warns you. Your own captures count down in green." },
-    { "Objective Timers", "A new line at the bottom of the Tactical Grid shows the timers that matter right now: the next rez wave and how many teammates are waiting on it, when a captured flag comes back, Focused and Brutal Assault stacks on the flag carriers in Warsong Gulch and Twin Peaks, the Isle of Conquest siege engine, and the Deephaul Ravine carts." },
-    { "New Settings Window", "Incoming-BG has its own settings window now. The Horde and Alliance flags hang across the top and the colors follow your faction: blood red and bronze for the Horde, royal blue and gold for the Alliance. Pages run down the left, a search box finds any setting, and preview buttons show the Tactical Grid, the Battleground Map, the Enemy Team panel and the Match Summary. Open it with /inc config or a right click on the minimap button." },
-    { "Map Preview", "See the battleground map in action without queueing. Pick a battleground on the Battleground Map page and press Preview Map, or type /incmap preview. Arathi Basin shows bases changing hands with capture countdowns and calls, Warsong Gulch shows flag carriers, a capture and the respawn countdown, and Silvershard Mines shows the carts. Nothing is sent." },
-    { "All New PvP Stats", "The PvP Stats window is rebuilt. An Overview with your win rate, recent form and win rate on every map. This Match shows the full scoreboard for every player, live while you play and saved for your last 50 matches. Plus a clickable Match History and your personal Records." },
-    { "Update Notices", "When a newer Incoming-BG comes out, you get one popup letting you know, never in combat or during a match. Turn it off under Help in the settings." },
-    { "Movable Alerts", "The warnings in the middle of your screen can be moved and resized, and one switch silences every alert sound. Find Move Alerts, Alert Size and Test Alert on the Alerts page." },
-    { "Addon Button", "Incoming-BG is in the addon button by the minimap. Left click opens the settings, right click shows or hides the main window." },
-    { "Quick Setup", "New players get a short setup on their first login: how you call, the Enemy Team panel and healer marks. Run it any time with /inc setup." },
-    { "Problem Reports", "Type /inc report for everything needed to look into a problem in one box, ready to copy into a CurseForge comment." },
-    { "Bigger Win Prediction", "The who wins line at the top of the Tactical Grid is now in large text, so you can read it at a glance." },
+    { T("All New PvP Stats"), T("The PvP Stats window is rebuilt from the ground up. The Overview shows your win rate, your last 20 matches and your win rate on every map. This Match shows the full scoreboard for every player, live while you play and saved for your recent matches, with team totals and match standouts. Plus a clickable Match History and your personal Records. Your characters are down the left side.") },
+    { T("PvP Stats Settings"), T("The Match Summary page in the settings is now the PvP Stats page. Pick which page the window opens on, how often the live scoreboard updates and how many full scoreboards to keep. Open it with /incstats or its own keybind.") },
+    { T("Full Match Button"), T("The End of Match Summary has a Full Match button that opens that match's full scoreboard.") },
+    { T("Update Notices"), T("When a newer Incoming-BG comes out, you get one popup letting you know, never in combat or during a match. Turn it off under Help in the settings.") },
 }
 
 local WhatsNew = {}
@@ -64,7 +58,7 @@ do
         local intro = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         intro:SetPoint("TOP", title, "BOTTOM", 0, -6)
         intro:SetWidth(390)
-        intro:SetText("Here's what's new. Every feature can be turned on or off in the settings.")
+        intro:SetText(T("Here's what's new. Every feature can be turned on or off in the settings."))
 
         frame.rows = {}
         local y = -56
@@ -97,14 +91,14 @@ do
 
         local boxTitle = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         boxTitle:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -8)
-        boxTitle:SetText("Try the Tactical Grid?")
+        boxTitle:SetText(T("Try the Tactical Grid?"))
         local boxText = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         boxText:SetPoint("TOPLEFT", boxTitle, "BOTTOMLEFT", 0, -4)
         boxText:SetWidth(366)
         boxText:SetJustifyH("LEFT")
-        local ASK = "A button for every spot on the map, so you can call any base or flag room in one click. "
-            .. "It works on Arathi Basin, Eye of the Storm, Battle for Gilneas, Darkspear Islands, Isle of Conquest, Warsong Gulch, Twin Peaks and Alterac Valley, plus maps like Deepwind Gorge. "
-            .. "Everywhere else you keep the main window. Change it any time under Tactical Grid, Window Style."
+        local ASK = T("A button for every spot on the map, so you can call any base or flag room in one click. ")
+            .. T("It works on Arathi Basin, Eye of the Storm, Battle for Gilneas, Darkspear Islands, Isle of Conquest, Warsong Gulch, Twin Peaks and Alterac Valley, plus maps like Deepwind Gorge. ")
+            .. T("Everywhere else you keep the main window. Change it any time under Tactical Grid, Window Style.")
         boxText:SetText(ASK)
 
         local function Choose(style, message)
@@ -126,20 +120,20 @@ do
             b:SetText(text)
             return b
         end
-        box.tryIt = BoxButton("Try It", 10)
+        box.tryIt = BoxButton(T("Try It"), 10)
         box.tryIt:SetScript("OnClick", function()
-            Choose("grid", "|cff00ff00Tactical Grid is on.|r It pops up on maps that have one. Want timers too? Pick Both under Tactical Grid, Window Style.")
+            Choose("grid", T("|cff00ff00Tactical Grid is on.|r It pops up on maps that have one. Want timers too? Pick Both under Tactical Grid, Window Style."))
         end)
-        box.preview = BoxButton("Preview", 128)
+        box.preview = BoxButton(T("Preview"), 128)
         box.preview:SetScript("OnClick", function()
             local grid = addonNamespace.S and addonNamespace.S.BaseGrid
             if not grid then return end
             if InCombatLockdown() then return end
             if grid.IsPreview() then grid.TogglePreview() else grid.TogglePreview("Arathi Basin") end
         end)
-        box.keep = BoxButton("Keep Classic", 246)
+        box.keep = BoxButton(T("Keep Classic"), 246)
         box.keep:SetScript("OnClick", function()
-            Choose(nil, "Keeping the classic window. You can try the grid any time under Tactical Grid, Window Style.")
+            Choose(nil, T("Keeping the classic window. You can try the grid any time under Tactical Grid, Window Style."))
         end)
         frame.promptBox = box
         frame.promptText = boxText
@@ -150,7 +144,7 @@ do
         local settings = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         settings:SetSize(130, 24)
         settings:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -6, 14)
-        settings:SetText("Open Settings")
+        settings:SetText(T("Open Settings"))
         settings:SetScript("OnClick", function()
             frame:Hide()
             OpenSettings()
@@ -159,7 +153,7 @@ do
         local ok = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         ok:SetSize(130, 24)
         ok:SetPoint("BOTTOMLEFT", frame, "BOTTOM", 6, 14)
-        ok:SetText("Got It")
+        ok:SetText(T("Got It"))
         ok:SetScript("OnClick", function() frame:Hide() end)
 
         frame:SetHeight(frame.heightPlain)
@@ -185,7 +179,7 @@ do
         if not frame then Build() end
         ApplyLook()
         local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
-        frame.title:SetText("Incoming BG  |  What's New" .. ((type(version) == "string" and version ~= "") and ("  (v" .. version .. ")") or ""))
+        frame.title:SetText(T("Incoming BG  |  What's New") .. ((type(version) == "string" and version ~= "") and ("  (v" .. version .. ")") or ""))
         -- The grid question shows until it's answered, for anyone on the classic window
         local db = addonNamespace.IncDB
         local ask = db and not db.gridPromptAnswered and (db.windowStyle or "classic") == "classic"
@@ -329,16 +323,16 @@ do
 
     -- Returns true, or false and a reason
     function Share.Import(text, newProfileName)
-        if InCombatLockdown() then return false, "Profiles can't be imported during combat." end
+        if InCombatLockdown() then return false, T("Profiles can't be imported during combat.") end
         text = (text or ""):gsub("%s", "")
         if text:sub(1, #PREFIX) ~= PREFIX then
-            return false, "That isn't an Incoming BG profile string."
+            return false, T("That isn't an Incoming BG profile string.")
         end
         local raw = FromHex(text:sub(#PREFIX + 1))
-        if not raw then return false, "The profile string is damaged. Copy it again and make sure you got all of it." end
+        if not raw then return false, T("The profile string is damaged. Copy it again and make sure you got all of it.") end
         local ok, decoded, stop = pcall(Decode, raw, 1, 0)
         if not ok or type(decoded) ~= "table" or type(decoded.profile) ~= "table" or stop ~= #raw + 1 then
-            return false, "The profile string is damaged. Copy it again and make sure you got all of it."
+            return false, T("The profile string is damaged. Copy it again and make sure you got all of it.")
         end
 
         newProfileName = newProfileName and newProfileName:match("^%s*(.-)%s*$") or ""
@@ -364,7 +358,7 @@ do
                 applied = applied + 1
             end
         end
-        if applied == 0 then return false, "That profile string had no settings in it." end
+        if applied == 0 then return false, T("That profile string had no settings in it.") end
         OnProfileChanged()
         return true
     end
@@ -424,7 +418,7 @@ do
 
         nameLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         nameLabel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 62)
-        nameLabel:SetText("Save as a new profile (optional):")
+        nameLabel:SetText(T("Save as a new profile (optional):"))
 
         nameBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
         nameBox:SetSize(200, 20)
@@ -436,11 +430,12 @@ do
         importButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         importButton:SetSize(130, 24)
         importButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOM", -6, 16)
-        importButton:SetText("Import")
+        importButton:SetText(T("Import"))
         importButton:SetScript("OnClick", function()
             local okImport, reason = Share.Import(box:GetText(), nameBox:GetText())
             if okImport then
-                print(CHAT_TAG .. "Profile imported" .. ((nameBox:GetText() or "") ~= "" and (" as \"" .. nameBox:GetText() .. "\"") or "") .. ".")
+                local newName = nameBox:GetText() or ""
+                print(CHAT_TAG .. (newName ~= "" and TF("Profile imported as \"%s\".", newName) or T("Profile imported.")))
                 frame:Hide()
             else
                 print(CHAT_TAG .. reason)
@@ -449,14 +444,14 @@ do
 
         frame.closeButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         frame.closeButton:SetSize(130, 24)
-        frame.closeButton:SetText("Close")
+        frame.closeButton:SetText(T("Close"))
         frame.closeButton:SetScript("OnClick", function() frame:Hide() end)
     end
 
     function Share.ShowExport()
         if not frame then Build() end
-        frame.title:SetText("Export Profile")
-        hint:SetText("Press Ctrl+C to copy this text, then paste it into Import Profile on another account or send it to a friend. Window and map positions aren't included.")
+        frame.title:SetText(T("Export Profile"))
+        hint:SetText(T("Press Ctrl+C to copy this text, then paste it into Import Profile on another account or send it to a friend. Window and map positions aren't included."))
         nameLabel:Hide()
         nameBox:Hide()
         importButton:Hide()
@@ -474,8 +469,8 @@ do
 
     function Share.ShowImport()
         if not frame then Build() end
-        frame.title:SetText("Import Profile")
-        hint:SetText("Paste a profile string below with Ctrl+V. Leave the name blank to replace your current profile, or type a name to save it as a new profile.")
+        frame.title:SetText(T("Import Profile"))
+        hint:SetText(T("Paste a profile string below with Ctrl+V. Leave the name blank to replace your current profile, or type a name to save it as a new profile."))
         nameLabel:Show()
         nameBox:Show()
         nameBox:SetText("")
@@ -562,7 +557,7 @@ do
     function CopyWindow.Show(title, hint, text)
         if not frame then Build() end
         titleText:SetText(title or "Incoming-BG")
-        hintText:SetText((hint and (hint .. " ") or "") .. "Click in the box, press Ctrl+A then Ctrl+C to copy it all.")
+        hintText:SetText((hint and (hint .. " ") or "") .. T("Click in the box, press Ctrl+A then Ctrl+C to copy it all."))
         box.fullText = text or ""
         box:SetText(box.fullText)
         box:SetCursorPosition(0)
@@ -648,6 +643,15 @@ do
         local inInstance, instanceType = Safe(IsInInstance)
         local mapID = C_Map and C_Map.GetBestMapForUnit and Safe(C_Map.GetBestMapForUnit, "player")
         add("  Zone " .. tostring(Safe(GetRealZoneText)) .. ", subzone " .. tostring(Safe(GetSubZoneText)) .. ", map " .. tostring(mapID))
+        do
+            local S = addonNamespace.S
+            local sub = Safe(GetSubZoneText)
+            local okE, en = pcall(function() return S.EnglishPlace and S.EnglishPlace(sub) end)
+            local okZ, zn = pcall(function() return S.EnglishZone and S.EnglishZone() end)
+            add("  Game language " .. tostring(GetLocale and GetLocale()) .. ", English zone " .. tostring(okZ and zn)
+                .. ", subzone in English " .. tostring(okE and en)
+                .. ", English base names " .. tostring(not (addonNamespace.IncDB and addonNamespace.IncDB.englishPlaces == false)))
+        end
         add("  Instance " .. tostring(inInstance) .. " (" .. tostring(instanceType) .. "), in PvP " .. tostring(S.IsInPvP and S.IsInPvP()))
         local matchTime = C_PvP and C_PvP.GetActiveMatchDuration and Safe(C_PvP.GetActiveMatchDuration)
         if type(matchTime) == "number" and matchTime > 0 then
@@ -709,8 +713,8 @@ do
         if not ok then
             text = "Incoming-BG report\nThe report hit an error while building: " .. tostring(text)
         end
-        CopyWindow.Show("Incoming-BG Report",
-            "Paste this into your CurseForge comment or message so the problem can be looked into.", text)
+        CopyWindow.Show(T("Incoming-BG Report"),
+            T("Paste this into your CurseForge comment or message so the problem can be looked into."), text)
     end
 end
 
@@ -772,14 +776,14 @@ do
     Updates.Announce = Announce
 
     StaticPopupDialogs["INCOMINGBG_UPDATE_OUT"] = {
-        text = "A newer Incoming-BG is out: %s\nYou have %s.\n\nUpdate it through the CurseForge app, then restart the game.",
+        text = T("A newer Incoming-BG is out: %s\nYou have %s.\n\nUpdate it through the CurseForge app, then restart the game."),
         button1 = OKAY or "OK",
-        button2 = "Stop Reminders",
+        button2 = T("Stop Reminders"),
         OnAccept = function() end,
         OnCancel = function(_, _, reason)
             if reason == "clicked" and addonNamespace.IncDB then
                 addonNamespace.IncDB.updateNotice = false
-                print(S.CHAT_TAG .. "Update reminders are off. Turn them back on under Help in the settings.")
+                print(S.CHAT_TAG .. T("Update reminders are off. Turn them back on under Help in the settings."))
             end
         end,
         timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
@@ -796,7 +800,7 @@ do
         if not (mine and Newer(pending, mine)) then pending = nil return end
         g.updateSeen = pending
         StaticPopup_Show("INCOMINGBG_UPDATE_OUT", pending, mine)
-        print(S.CHAT_TAG .. "A newer Incoming-BG is out (" .. pending .. "). You have " .. mine .. ".")
+        print(S.CHAT_TAG .. TF("A newer Incoming-BG is out (%s). You have %s.", pending, mine))
         pending = nil
     end
     Updates.TryShow = TryShow

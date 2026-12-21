@@ -2,6 +2,7 @@
 -- Event handling, startup and slash commands. Loads last.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local APP_NAME = S.APP_NAME
@@ -128,11 +129,11 @@ function handlers.START_TIMER(timerType, timeRemaining)
     if not (C_Timer and C_Timer.NewTimer) then return end
     if timeRemaining > GATE_WARN_AT then
         gateTimers[#gateTimers + 1] = C_Timer.NewTimer(timeRemaining - GATE_WARN_AT, function()
-            GateWarning("Gates open in 10 seconds!", SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959)
+            GateWarning(T("Gates open in 10 seconds!"), SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959)
         end)
     end
     gateTimers[#gateTimers + 1] = C_Timer.NewTimer(timeRemaining, function()
-        GateWarning("Gates are open. Go!", SOUNDKIT and SOUNDKIT.READY_CHECK or 8960)
+        GateWarning(T("Gates are open. Go!"), SOUNDKIT and SOUNDKIT.READY_CHECK or 8960)
     end)
 end
 
@@ -247,7 +248,7 @@ end
 
 local function OnZoneChanged()
     if InCombatLockdown() then
-        UpdateLocationLabel()  -- shows "Outdated" until combat ends
+        UpdateLocationLabel()  -- shows T("Outdated") until combat ends
     else
         RebuildMacros()
     end
@@ -293,7 +294,7 @@ end
 function handlers.PLAYER_DEAD()
     if not (addonNamespace.IncDB and addonNamespace.IncDB.autoRelease) or not IsInBattleground() then return end
     if HasSelfRez() then
-        print(CHAT_TAG .. "Auto Release skipped: you have a self rez available.")
+        print(CHAT_TAG .. T("Auto Release skipped: you have a self rez available."))
         return
     end
     C_Timer.After(0.3, function()
@@ -406,5 +407,5 @@ end
 
 SLASH_INCOMINGBGMSG1 = "/incmsg"
 SlashCmdList["INCOMINGBGMSG"] = function()
-    print(CHAT_TAG .. "Use the Share button on the Incoming-BG window to tell your team about the addon.")
+    print(CHAT_TAG .. T("Use the Share button on the Incoming-BG window to tell your team about the addon."))
 end

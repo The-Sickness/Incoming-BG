@@ -2,6 +2,7 @@
 -- Battleground map window: map art, team dots, bases, flags, objectives, team calls, markers and base alerts.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local BGMap = S.BGMap
@@ -57,19 +58,19 @@ local timerScoreText = S.timerScoreText
 
     -- What each call looks like on the map
     local KINDS = {
-        ["1"]  = { text = "1",     desc = "1 incoming",    r = 1,   g = 0.2, b = 0.2 },
-        ["2"]  = { text = "2",     desc = "2 incoming",    r = 1,   g = 0.2, b = 0.2 },
-        ["3"]  = { text = "3",     desc = "3 incoming",    r = 1,   g = 0.2, b = 0.2 },
-        ["4"]  = { text = "4",     desc = "4 incoming",    r = 1,   g = 0.2, b = 0.2 },
-        ["5"]  = { text = "5",     desc = "5 incoming",    r = 1,   g = 0.2, b = 0.2 },
-        ["6"]  = { text = "6",     desc = "6 incoming",    r = 1,   g = 0.2, b = 0.2 },
-        ["7"]  = { text = "7",     desc = "7 incoming",    r = 1,   g = 0.2, b = 0.2 },
-        ["8+"] = { text = "8+",    desc = "8 or more incoming", r = 1, g = 0.2, b = 0.2 },
-        ZERG   = { text = "ZERG",  desc = "Zerg incoming", r = 1,   g = 0.1, b = 0.1 },
-        INC    = { text = "INC",   desc = "Incoming",      r = 1,   g = 0.2, b = 0.2 },
-        MORE   = { text = "HELP",  desc = "Needs help",    r = 1,   g = 0.6, b = 0.1 },
-        HEALS  = { text = "HEALS", desc = "Needs heals",   r = 1,   g = 0.9, b = 0.2 },
-        CLEAR  = { text = "CLEAR", desc = "All clear",     r = 0.2, g = 1,   b = 0.3 },
+        ["1"]  = { text = "1",     desc = T("1 incoming"),    r = 1,   g = 0.2, b = 0.2 },
+        ["2"]  = { text = "2",     desc = TF("%d incoming", 2),    r = 1,   g = 0.2, b = 0.2 },
+        ["3"]  = { text = "3",     desc = TF("%d incoming", 3),    r = 1,   g = 0.2, b = 0.2 },
+        ["4"]  = { text = "4",     desc = TF("%d incoming", 4),    r = 1,   g = 0.2, b = 0.2 },
+        ["5"]  = { text = "5",     desc = TF("%d incoming", 5),    r = 1,   g = 0.2, b = 0.2 },
+        ["6"]  = { text = "6",     desc = TF("%d incoming", 6),    r = 1,   g = 0.2, b = 0.2 },
+        ["7"]  = { text = "7",     desc = TF("%d incoming", 7),    r = 1,   g = 0.2, b = 0.2 },
+        ["8+"] = { text = "8+",    desc = T("8 or more incoming"), r = 1, g = 0.2, b = 0.2 },
+        ZERG   = { text = "ZERG",  desc = T("Zerg incoming"), r = 1,   g = 0.1, b = 0.1 },
+        INC    = { text = "INC",   desc = T("Incoming"),      r = 1,   g = 0.2, b = 0.2 },
+        MORE   = { text = "HELP",  desc = T("Needs help"),    r = 1,   g = 0.6, b = 0.1 },
+        HEALS  = { text = "HEALS", desc = T("Needs heals"),   r = 1,   g = 0.9, b = 0.2 },
+        CLEAR  = { text = "CLEAR", desc = T("All clear"),     r = 0.2, g = 1,   b = 0.3 },
     }
 
     -- Which call each main window button makes
@@ -139,7 +140,7 @@ local timerScoreText = S.timerScoreText
     title:SetPoint("RIGHT", clock, "LEFT", -6, 0)
     title:SetJustifyH("LEFT")
     title:SetTextColor(1, 1, 1, 1)
-    title:SetText("Battleground Map")
+    title:SetText(T("Battleground Map"))
 
     local divider = frame:CreateTexture(nil, "ARTWORK")
     divider:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -(HEADER_H - 2))
@@ -150,7 +151,7 @@ local timerScoreText = S.timerScoreText
         closedThisBG = true
         manualShow = false
         frame:Hide()
-        print(CHAT_TAG .. "Map closed for this match. Type /incmap to bring it back.")
+        print(CHAT_TAG .. T("Map closed for this match. Type /incmap to bring it back."))
     end)
 
     -- Map art area. Tiles hang past the art edges, so the canvas clips them.
@@ -173,7 +174,7 @@ local timerScoreText = S.timerScoreText
 
     local noArt = canvas:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     noArt:SetPoint("CENTER")
-    noArt:SetText("No map for this area")
+    noArt:SetText(T("No map for this area"))
     noArt:Hide()
 
     -- Tiles live in their own child frame so the canvas clip trims them
@@ -449,18 +450,19 @@ local timerScoreText = S.timerScoreText
             claims[word][base] = true
         end
         for _, base in ipairs(bases) do
-            local lower = base.lower
-            local trimmed = string.gsub(lower, "^the%s+", "")
-            Claim(lower, base)
-            Claim(trimmed, base)
-            local words, initials = {}, ""
-            for word in string.gmatch(trimmed, "[%w']+") do
-                words[#words + 1] = word
-                initials = initials .. string.sub(word, 1, 1)
-                if #word >= 4 then Claim(word, base) end
+            for _, lower in ipairs({ base.lower, base.englower }) do
+                local trimmed = string.gsub(lower, "^the%s+", "")
+                Claim(lower, base)
+                Claim(trimmed, base)
+                local words, initials = {}, ""
+                for word in string.gmatch(trimmed, "[%w']+") do
+                    words[#words + 1] = word
+                    initials = initials .. string.sub(word, 1, 1)
+                    if #word >= 4 then Claim(word, base) end
+                end
+                if #words >= 2 then Claim(initials, base) end
+                for _, short in ipairs(SHORTHAND[lower] or SHORTHAND[trimmed] or {}) do Claim(short, base) end
             end
-            if #words >= 2 then Claim(initials, base) end
-            for _, short in ipairs(SHORTHAND[lower] or SHORTHAND[trimmed] or {}) do Claim(short, base) end
         end
         -- A word that could mean two bases means neither
         for word, owners in pairs(claims) do
@@ -494,9 +496,13 @@ local timerScoreText = S.timerScoreText
                     if okXY and type(x) == "number" and type(y) == "number" and not IsSecret(x) and not IsSecret(y) then
                         local name = info.name
                         if type(name) ~= "string" or IsSecret(name) or name == "" then name = nil end
+                        -- The English name too, so calls typed or sent in
+                        -- English match bases on any game language
+                        local en = name and addonNamespace.S.EnglishPlace and addonNamespace.S.EnglishPlace(name) or name
                         bases[#bases + 1] = {
                             name  = name,
                             lower = name and string.lower(name) or "",
+                            englower = (en and en ~= name) and string.lower(en) or nil,
                             x = x, y = y,
                             key = string.format("%.3f:%.3f", x, y),
                             poiID = poiID,
@@ -517,11 +523,15 @@ local timerScoreText = S.timerScoreText
         local lower = string.lower(text)
         local best
         for _, base in ipairs(bases) do
-            if base.name and string.find(lower, base.lower, 1, true) then
-                if not best or #base.lower > #best.lower then best = base end
+            if base.name then
+                for _, name in ipairs({ base.lower, base.englower }) do
+                    if string.find(lower, name, 1, true) and (not best or #name > best.len) then
+                        best = { base = base, len = #name }
+                    end
+                end
             end
         end
-        return best
+        return best and best.base
     end
 
     -- The base closest to a map position, if one is near enough
@@ -636,9 +646,9 @@ local timerScoreText = S.timerScoreText
             if ok and type(info) == "table" then name = info.name end
         end
         if type(name) ~= "string" or IsSecret(name) then
-            name = "Battleground Map"
+            name = T("Battleground Map")
         end
-        if previewMap.on then name = name .. " |cffffd100Preview|r" end
+        if previewMap.on then name = name .. " |cffffd100" .. T("Preview") .. "|r" end
         title:SetText(name)
         -- Accent in your team's color
         local faction = UnitFactionGroup("player")
@@ -679,7 +689,7 @@ local timerScoreText = S.timerScoreText
         end
         local rez = GetRezSeconds()
         if rez then
-            clock:SetText("|cffff6666Rez " .. string.format("%d:%02d", math.floor(rez / 60), math.floor(rez) % 60) .. "|r")
+            clock:SetText("|cffff6666" .. TF("Rez %s", string.format("%d:%02d", math.floor(rez / 60), math.floor(rez) % 60)) .. "|r")
             return
         end
         local seconds
@@ -776,8 +786,8 @@ local timerScoreText = S.timerScoreText
         if nearAlertTime[base.key] and now - nearAlertTime[base.key] < NEAR_ALERT_COOLDOWN then return end
         nearAlertTime[base.key] = now
         local k = KINDS[kind]
-        local where = here and "your base" or "the base you just left"
-        LocalAlert((k and k.desc or "Call") .. " at " .. where .. " (" .. base.name .. ")" .. (caller and (", called by " .. caller) or ""),
+        local where = here and T("your base") or T("the base you just left")
+        LocalAlert(TF("%s at %s (%s)", k and k.desc or T("Call"), where, base.name) .. (caller and TF(", called by %s", caller) or ""),
             1, 0.6, 0.1, SOUNDKIT.TELL_MESSAGE or 3081)
     end
 
@@ -960,20 +970,20 @@ local timerScoreText = S.timerScoreText
         return btn
     end
 
-    NewMarkButton("Mark", "mark", 0.65, 0.1, 0.1, "Mark Enemies",
-        "Turn on, then click the map to drop a red X where enemies are. Teammates with Incoming-BG see it too. Each X fades after 15 seconds. Click again to turn off.",
+    NewMarkButton(T("Mark"), "mark", 0.65, 0.1, 0.1, T("Mark Enemies"),
+        T("Turn on, then click the map to drop a red X where enemies are. Teammates with Incoming-BG see it too. Each X fades after 15 seconds. Click again to turn off."),
         function()
             markMode = (markMode == "mark") and nil or "mark"
             RefreshMarkButtons()
         end)
-    NewMarkButton("Remove", "remove", 0.6, 0.4, 0.05, "Remove Markers",
-        "Turn on, then click any X to remove it. Your own markers are removed for your team too. Click again to turn off.",
+    NewMarkButton(T("Remove"), "remove", 0.6, 0.4, 0.05, T("Remove Markers"),
+        T("Turn on, then click any X to remove it. Your own markers are removed for your team too. Click again to turn off."),
         function()
             markMode = (markMode == "remove") and nil or "remove"
             RefreshMarkButtons()
         end)
-    NewMarkButton("Clear All", nil, 0, 0, 0, "Clear All Markers",
-        "Removes every marker from your map right away. Your own markers are removed for your team too.",
+    NewMarkButton(T("Clear All"), nil, 0, 0, 0, T("Clear All Markers"),
+        T("Removes every marker from your map right away. Your own markers are removed for your team too."),
         function()
             ClearAllMarks()
         end)
@@ -1696,9 +1706,9 @@ local timerScoreText = S.timerScoreText
                 local text
                 if wait then
                     local left = wait - (now - st.goneAt)
-                    text = (left > 0) and ("Back in " .. FormatClock(left)) or "Any moment"
+                    text = (left > 0) and TF("Back in %s", FormatClock(left)) or T("Any moment")
                 else
-                    text = "Respawning"
+                    text = T("Respawning")
                 end
                 f.label:SetText(text)
                 f.label:SetTextColor(0.8, 0.8, 0.8, 1)
@@ -2120,7 +2130,7 @@ local timerScoreText = S.timerScoreText
                     if (not addonNamespace.IncDB.baseAlertsOnlyOurs or wasOurs)
                         and not (baseAlertTime[base.poiID] and now - baseAlertTime[base.poiID] < BASE_ALERT_COOLDOWN) then
                         baseAlertTime[base.poiID] = now
-                        LocalAlert(base.name .. " is being taken by " .. team .. "!", 1, 0.25, 0.25,
+                        LocalAlert(TF("%s is being taken by %s!", base.name, T(team)), 1, 0.25, 0.25,
                             addonNamespace.IncDB.baseAlertSound and (SOUNDKIT.RAID_WARNING or 8959) or nil)
                     end
                 end
@@ -2132,7 +2142,7 @@ local timerScoreText = S.timerScoreText
                     if (not addonNamespace.IncDB.baseAlertsOnlyOurs or wasOurs)
                         and not (baseAlertTime[base.poiID] and now - baseAlertTime[base.poiID] < BASE_ALERT_COOLDOWN) then
                         baseAlertTime[base.poiID] = now
-                        LocalAlert((wasOurs and (base.name .. " lost to the " .. team .. "!")) or (team .. " took " .. base.name .. "!"), 1, 0.25, 0.25,
+                        LocalAlert((wasOurs and TF("%s lost to the %s!", base.name, T(team))) or TF("%s took %s!", T(team), base.name), 1, 0.25, 0.25,
                             addonNamespace.IncDB.baseAlertSound and (SOUNDKIT.RAID_WARNING or 8959) or nil)
                     end
                 end
@@ -2297,48 +2307,48 @@ local timerScoreText = S.timerScoreText
             GameTooltip:AddLine(base.label, 1, 1, 1)
             if base.team then
                 local rgb = TEAM_RGB[base.team]
-                GameTooltip:AddLine((base.assaulted and ("Being taken by " .. base.team)) or ("Held by " .. base.team), rgb[1], rgb[2], rgb[3])
+                GameTooltip:AddLine((base.assaulted and TF("Being taken by %s", T(base.team))) or TF("Held by %s", T(base.team)), rgb[1], rgb[2], rgb[3])
             end
             if base.secondsLeft and base.secondsLeft > 0 then
-                GameTooltip:AddLine("Captured in " .. FormatSeconds(base.secondsLeft), 1, 0.82, 0)
+                GameTooltip:AddLine(TF("Captured in %s", FormatSeconds(base.secondsLeft)), 1, 0.82, 0)
             end
         end
         if call then
             local k = KINDS[call.kind]
             local line = k.desc
-            if call.caller then line = line .. ", called by " .. call.caller end
-            GameTooltip:AddLine(line .. " (" .. math.floor(now - call.started) .. "s ago)", k.r, k.g, k.b)
+            if call.caller then line = line .. TF(", called by %s", call.caller) end
+            GameTooltip:AddLine(line .. " " .. TF("(%ds ago)", math.floor(now - call.started)), k.r, k.g, k.b)
         end
         if obj then
             GameTooltip:AddLine(obj.label, 1, 1, 1)
             if obj.team then
                 local c = obj.team == "Alliance" and { 0.2, 0.55, 1 } or { 1, 0.2, 0.2 }
-                GameTooltip:AddLine("Controlled by " .. obj.team, c[1], c[2], c[3])
+                GameTooltip:AddLine(TF("Controlled by %s", T(obj.team)), c[1], c[2], c[3])
             end
         end
         if flag then
-            local name = (flag.owner == "ally" and "Alliance flag") or (flag.owner == "horde" and "Horde flag") or "Objective"
+            local name = (flag.owner == "ally" and T("Alliance flag")) or (flag.owner == "horde" and T("Horde flag")) or T("Objective")
             if flag.single and flag.ours == true and flag.away then
-                GameTooltip:AddLine("Your team has the objective", 0.2, 1, 0.3)
+                GameTooltip:AddLine(T("Your team has the objective"), 0.2, 1, 0.3)
             elseif flag.single and flag.ours == false and flag.away then
-                GameTooltip:AddLine("The enemy has the objective", 1, 0.3, 0.3)
+                GameTooltip:AddLine(T("The enemy has the objective"), 1, 0.3, 0.3)
             elseif flag.ours == true and flag.away then
-                GameTooltip:AddLine("Your flag carrier (" .. name .. ")", 0.2, 1, 0.3)
+                GameTooltip:AddLine(TF("Your flag carrier (%s)", name), 0.2, 1, 0.3)
             elseif flag.ours == false and flag.away then
-                GameTooltip:AddLine("Enemy flag carrier (" .. name .. ")", 1, 0.3, 0.3)
+                GameTooltip:AddLine(TF("Enemy flag carrier (%s)", name), 1, 0.3, 0.3)
             elseif flag.away then
-                GameTooltip:AddLine(name .. " taken", 1, 0.82, 0)
+                GameTooltip:AddLine(TF("%s taken", name), 1, 0.82, 0)
             else
-                GameTooltip:AddLine(name .. " at its spawn", 1, 1, 1)
+                GameTooltip:AddLine(TF("%s at its spawn", name), 1, 1, 1)
             end
             if flag.away then
-                GameTooltip:AddLine("Carried, or dropped on the ground", 0.7, 0.7, 0.7)
+                GameTooltip:AddLine(T("Carried, or dropped on the ground"), 0.7, 0.7, 0.7)
             end
         end
         if mark then
-            GameTooltip:AddLine("Enemies here" .. (mark.who and (", marked by " .. mark.who) or "")
-                .. " (" .. math.floor(now - mark.started) .. "s ago)", 1, 0.3, 0.3)
-            GameTooltip:AddLine("Right click, or use Remove, to take it off", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine(T("Enemies here") .. (mark.who and TF(", marked by %s", mark.who) or "")
+                .. " " .. TF("(%ds ago)", math.floor(now - mark.started)), 1, 0.3, 0.3)
+            GameTooltip:AddLine(T("Right click, or use Remove, to take it off"), 0.7, 0.7, 0.7)
         end
         for _, unit in ipairs(units) do
             pcall(function()
@@ -2436,8 +2446,10 @@ local timerScoreText = S.timerScoreText
         local found, foundCount = nil, 0
         local fullHit = {}
         for _, base in ipairs(bases) do
-            if base.name and #base.lower >= 3 and string.find(text, base.lower, 1, true) then
-                fullHit[base] = true
+            if base.name then
+                for _, name in ipairs({ base.lower, base.englower }) do
+                    if #name >= 3 and string.find(text, name, 1, true) then fullHit[base] = true end
+                end
             end
         end
         for base in pairs(fullHit) do found = base; foundCount = foundCount + 1 end
@@ -2519,7 +2531,7 @@ local timerScoreText = S.timerScoreText
     ;(function()
         local SCENES = {
             {
-                key = "ab", name = "Arathi Basin", what = "Bases and capture timers",
+                key = "ab", name = "Arathi Basin", what = T("Bases and capture timers"),
                 maps = { 1366, 1461, 93 },
                 bases = {
                     { name = "Stables",     x = 0.378, y = 0.294 },
@@ -2530,13 +2542,13 @@ local timerScoreText = S.timerScoreText
                 },
             },
             {
-                key = "wsg", name = "Warsong Gulch", what = "Flags, carriers and respawn timers",
+                key = "wsg", name = "Warsong Gulch", what = T("Flags, carriers and respawn timers"),
                 maps = { 1339, 1460, 92 },
                 -- Alliance flag room to the north, Horde to the south
                 flags = { ally = { x = 0.490, y = 0.150 }, horde = { x = 0.520, y = 0.860 } },
             },
             {
-                key = "ssm", name = "Silvershard Mines", what = "Carts on their tracks",
+                key = "ssm", name = "Silvershard Mines", what = T("Carts on their tracks"),
                 maps = { 423 },
                 retailOnly = true,   -- not a WoW Forever battleground
                 -- Three tracks out of the middle of the mine
@@ -2856,11 +2868,11 @@ local timerScoreText = S.timerScoreText
                     c.icon:SetVertexColor(rgb[1], rgb[2], rgb[3], 1)
                     c.ring:SetVertexColor(rgb[1], rgb[2], rgb[3], 1)
                     c.ring:Show()
-                    c.label:SetText(team == MyTeam() and "Our cart" or "Enemy cart")
+                    c.label:SetText(team == MyTeam() and T("Our cart") or T("Enemy cart"))
                 else
                     c.icon:SetVertexColor(0.75, 0.75, 0.75, 1)
                     c.ring:Hide()
-                    c.label:SetText("Cart")
+                    c.label:SetText(T("Cart"))
                 end
                 Place(c, p.x, p.y)
                 c:Show()
@@ -2876,7 +2888,7 @@ local timerScoreText = S.timerScoreText
             local t = GetTime() - previewMap.start
             if sc.key == "wsg" then
                 local caps = (t % FLAG_CYCLE >= 24) and 2 or 1
-                return string.format("|cff00aaffAlliance %d|r  |cffaaaaaavs|r  |cffff4444Horde 1|r", caps)
+                return string.format("|cff00aaff%s %d|r  |cffaaaaaavs|r  |cffff4444%s 1|r", T("Alliance"), caps, T("Horde"))
             end
             local left = 372 - (t % 300)
             return string.format("|cff00aaffAlliance wins in ~%d:%02d|r", math.floor(left / 60), math.floor(left) % 60)
@@ -2973,7 +2985,7 @@ local timerScoreText = S.timerScoreText
                 return
             end
             if IsInBattleground() then
-                print(CHAT_TAG .. "The map preview is for outside battlegrounds. Your real map is already up.")
+                print(CHAT_TAG .. T("The map preview is for outside battlegrounds. Your real map is already up."))
                 return
             end
             local d = DB()
@@ -2982,13 +2994,13 @@ local timerScoreText = S.timerScoreText
             if not sc then
                 -- Asked for one this game doesn't have (carts on Forever)
                 if key == "ssm" or key == "carts" or key == "cart" then
-                    print(CHAT_TAG .. "Silvershard Mines isn't in WoW Forever, so here's Arathi Basin instead.")
+                    print(CHAT_TAG .. T("Silvershard Mines isn't in WoW Forever, so here's Arathi Basin instead."))
                 end
                 sc = SCENES[1]
             end
             local id = PickMap(sc)
             if not id then
-                print(CHAT_TAG .. "The map preview couldn't load the " .. sc.name .. " map art on this version of the game.")
+                print(CHAT_TAG .. TF("The map preview couldn't load the %s map art on this version of the game.", sc.name))
                 return
             end
             if d then d.previewScene = sc.key end
@@ -3000,7 +3012,7 @@ local timerScoreText = S.timerScoreText
             previewMap.start = GetTime()
             lastCall, lastMark = 0, GetTime() - 6
             manualShow, closedThisBG = true, false
-            note:SetText("|cffffd100PREVIEW|r  " .. sc.what .. ". Nothing is sent. Turn on Mark and click the map to try a marker.")
+            note:SetText("|cffffd100" .. T("PREVIEW") .. "|r  " .. sc.what .. ". " .. T("Nothing is sent. Turn on Mark and click the map to try a marker."))
             ClearAllCalls()
             currentMapID = nil
             BGMap.Update()
@@ -3008,7 +3020,7 @@ local timerScoreText = S.timerScoreText
             RefreshPOIs()
             layer:Show()
             previewMap.Animate(GetTime())
-            print(CHAT_TAG .. "Map preview: " .. sc.name .. ", " .. string.lower(sc.what) .. ". Nothing is sent. Type /incmap to close it.")
+            print(CHAT_TAG .. TF("Map preview: %s, %s. Nothing is sent. Type /incmap to close it.", sc.name, string.lower(sc.what)))
         end
 
         -- Zoning into a real battleground ends the preview

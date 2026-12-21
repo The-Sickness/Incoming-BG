@@ -2,7 +2,7 @@
 ## Title: Incoming-BG
 ## Author: Sharpedge_Gaming
 ## X-License: All Rights Reserved
-## Version: 12.0.3
+## Version: 12.0.5
 ## Notes: GUI for calling out Inc's
 ## X-Category: Battlegrounds/PvP, Chat/Communication
 ## IconTexture: 975742
@@ -35,19 +35,21 @@ libs\LibSharedMedia-3.0\lib.xml
 libs\AceGUI-3.0-SharedMediaWidgets\widget.xml
 #@end-no-lib-strip@
 
-Locale\deDE.lua
 Locale\enUS.lua
-Locale\zhTW.lua
+Locale\deDE.lua
 Locale\esES.lua
 Locale\esMX.lua
 Locale\frFR.lua
-Locale\zhCN.lua
 Locale\itIT.lua
-Locale\ptBR.lua
 Locale\koKR.lua
-Locale\ukUA.lua
+Locale\ptBR.lua
+Locale\ruRU.lua
+Locale\zhCN.lua
+Locale\zhTW.lua
 
 IncCallout.lua
+Picker.lua
+Grid.lua
 Map.lua
 Timers.lua
 Stats.lua

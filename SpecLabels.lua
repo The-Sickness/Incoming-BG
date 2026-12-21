@@ -2,6 +2,7 @@
 -- Enemy spec labels on nameplates.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local CHAT_TAG = S.CHAT_TAG
@@ -208,7 +209,7 @@ SLASH_INCSPEC1 = "/incspec"
 SlashCmdList["INCSPEC"] = function()
     if not addonNamespace.IncDB then return end
     addonNamespace.IncDB.enemySpecLabels = not addonNamespace.IncDB.enemySpecLabels
-    print(CHAT_TAG .. "Enemy spec labels " .. (addonNamespace.IncDB.enemySpecLabels and "ON" or "OFF") .. ".")
+    print(CHAT_TAG .. (addonNamespace.IncDB.enemySpecLabels and T("Enemy spec labels ON.") or T("Enemy spec labels OFF.")))
     RefreshAllSpecLabels()
 end
 

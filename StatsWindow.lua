@@ -4,6 +4,7 @@
 -- as the settings window. The numbers come from Stats.lua.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 local Stats = S and S.Stats
 local UI = addonNamespace.SettingsUI
@@ -36,6 +37,7 @@ local V = {
     team = nil,        -- scoreboard filter: 0 Horde, 1 Alliance, "both"
     sortKey = "dmg", sortDesc = true,
     boardOffset = 0, historyOffset = 0,
+    charOffset = 0,    -- how far the character list is scrolled
 }
 
 -- ========== Fonts ==========
@@ -85,8 +87,8 @@ local function When(t)
     if type(t) ~= "number" then return "" end
     local today = date("%Y%m%d")
     local clock = date("%I:%M %p", t):gsub("^0", "")
-    if date("%Y%m%d", t) == today then return "Today " .. clock end
-    if date("%Y%m%d", t + 86400) == today then return "Yesterday " .. clock end
+    if date("%Y%m%d", t) == today then return TF("Today %s", clock) end
+    if date("%Y%m%d", t + 86400) == today then return TF("Yesterday %s", clock) end
     return date("%b %d", t) .. "  " .. clock
 end
 
@@ -96,7 +98,7 @@ local function ClassColor(token)
     return TEXT[1], TEXT[2], TEXT[3]
 end
 
-local function TeamName(f) return (f == 1) and "Alliance" or "Horde" end
+local function TeamName(f) return (f == 1) and T("Alliance") or T("Horde") end
 local function TeamColor(f) return (f == 1) and BLUE or RED end
 
 local function Chars() return addonNamespace.DB and addonNamespace.DB.global.characters or {} end
@@ -248,7 +250,7 @@ do
 
     local title = FS(f, K.FONT_TITLE)
     title:SetPoint("TOPLEFT", 26, -42)
-    title:SetText("PvP Stats")
+    title:SetText(T("PvP Stats"))
     Theme(title, "text", "gold", 1)
 
     V.who = FS(f, "GameFontHighlight", TEXT)
@@ -277,10 +279,19 @@ local Render   -- set further down
 
 local charLabel = FS(side, "GameFontNormalSmall", MUTED)
 charLabel:SetPoint("TOPLEFT", 12, -12)
-charLabel:SetText("CHARACTER")
+charLabel:SetText(T("CHARACTER"))
 
 local MAX_CHARS = 9
+local MIN_PVP_LEVEL = 10
 local charButtons = {}
+-- Mouse wheel over the character list scrolls it when there are more
+-- characters than rows. Render is defined further down.
+local function ScrollCharacters(delta)
+    local maxOff = V.charMaxOffset or 0
+    if maxOff <= 0 then return end
+    V.charOffset = math.max(0, math.min(maxOff, (V.charOffset or 0) - delta))
+    if Render then Render() end
+end
 for i = 1, MAX_CHARS + 1 do
     local b = CreateFrame("Button", nil, side)
     b:SetSize(SIDE_W - 12, 22)
@@ -294,6 +305,8 @@ for i = 1, MAX_CHARS + 1 do
     b.t = FS(b, "GameFontHighlight", TEXT, "LEFT")
     b.t:SetPoint("LEFT", 24, 0)
     b.t:SetWidth(SIDE_W - 44)
+    b:EnableMouseWheel(true)
+    b:SetScript("OnMouseWheel", function(_, delta) ScrollCharacters(delta) end)
     b:SetScript("OnClick", function(self)
         V.key = self.key
         V.matchIndex, V.boardOffset, V.historyOffset = nil, 0, 0
@@ -308,10 +321,11 @@ pageLine:SetHeight(1)
 pageLine:SetColorTexture(1, 1, 1, 0.12)
 
 local PAGES = {
-    { key = "overview", name = "Overview" },
-    { key = "match",    name = "This Match" },
-    { key = "history",  name = "Match History" },
-    { key = "records",  name = "Records" },
+    { key = "overview", name = T("Overview") },
+    { key = "match",    name = T("This Match") },
+    { key = "history",  name = T("Match History") },
+    { key = "records",  name = T("Records") },
+    { key = "trends",   name = T("Trends") },
 }
 local pageButtons = {}
 for i, p in ipairs(PAGES) do
@@ -327,7 +341,7 @@ for i, p in ipairs(PAGES) do
     Theme(b.edge, "color", "gold", 1)
     b.t = FS(b, K.FONT_NAV, TEXT, "LEFT")
     b.t:SetPoint("LEFT", 14, 0)
-    b.t:SetText(p.name:upper())
+    b.t:SetText(T(p.name):upper())
     b:SetScript("OnClick", function()
         V.page = p.key
         Render()
@@ -341,7 +355,7 @@ local sess = CreateFrame("Frame", nil, side, "BackdropTemplate")
 sess:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 8, 8)
 sess:SetSize(SIDE_W - 16, 128)
 Skin(sess, { 0, 0, 0, 0.5 }, "trim", 0.35)
-Label(sess, "THIS SESSION")
+Label(sess, T("THIS SESSION"))
 sess.w = FS(sess, FBIG, WIN)
 sess.w:SetPoint("TOPLEFT", 12, -28)
 sess.wl = FS(sess, "GameFontNormal", WIN)
@@ -379,7 +393,7 @@ local function NewPage(key, title)
 end
 
 -- ----- Overview -----
-local ov = NewPage("overview", "OVERVIEW")
+local ov = NewPage("overview", T("OVERVIEW"))
 do
     local cw = (CW - 36) / 4
     ov.cards = {}
@@ -398,7 +412,7 @@ do
     end
 
     local wr = Card(ov.body, 0, 132, 230, 150)
-    Label(wr, "BATTLEGROUND WIN RATE")
+    Label(wr, T("BATTLEGROUND WIN RATE"))
     wr.scope = FS(wr, "GameFontHighlightSmall", MUTED)
     wr.scope:SetPoint("TOPRIGHT", -12, -10)
     wr.pct = FS(wr, FHUGE)
@@ -421,7 +435,7 @@ do
 
     local fx = 242
     local form = Card(ov.body, fx, 132, CW - fx, 150)
-    Label(form, "RECENT FORM   last 20 battlegrounds, newest on the right")
+    Label(form, T("RECENT FORM   last 20 battlegrounds, newest on the right"))
     form.pips = {}
     local pw = (CW - fx - 24 - 19 * 6) / 20
     for i = 1, 20 do
@@ -437,9 +451,9 @@ do
             if not self.entry then return end
             local e = self.entry
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(e.map or "Unknown", 1, 1, 1)
-            GameTooltip:AddLine((e.won == true and "Won" or e.won == false and "Lost" or "Finished") .. "  " .. Clock(e.duration), 0.8, 0.8, 0.8)
-            if Num(e.honor) and e.honor > 0 then GameTooltip:AddLine("+" .. Commas(e.honor) .. " honor", 0.3, 0.75, 1) end
+            GameTooltip:AddLine(e.map or T("Unknown"), 1, 1, 1)
+            GameTooltip:AddLine((e.won == true and T("Won") or e.won == false and T("Lost") or T("Finished")) .. "  " .. Clock(e.duration), 0.8, 0.8, 0.8)
+            if Num(e.honor) and e.honor > 0 then GameTooltip:AddLine(TF("+%s honor", Commas(e.honor)), 0.3, 0.75, 1) end
             GameTooltip:AddLine(When(e.time), 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end)
@@ -456,7 +470,7 @@ do
 
     local mw = math.floor(CW * 0.6)
     local maps = Card(ov.body, 0, 294, mw, PAGE_H - 294 - 4)
-    Label(maps, "WIN RATE BY MAP   most played first")
+    Label(maps, T("WIN RATE BY MAP   most played first"))
     maps.rows = {}
     for i = 1, 10 do
         local r = {}
@@ -477,7 +491,7 @@ do
 
     local rx = mw + 12
     local rec = Card(ov.body, rx, 294, CW - rx, PAGE_H - 294 - 4)
-    Label(rec, "PERSONAL RECORDS")
+    Label(rec, T("PERSONAL RECORDS"))
     rec.rows = {}
     for i = 1, 7 do
         local r = {}
@@ -510,35 +524,35 @@ local function BuildRecords(history, matches)
     end
     local more = function(a, b) return a > b end
     local v, e = Best(matches, MyField("kb"), more)
-    if v then out[#out + 1] = { "Most killing blows", Commas(v), e.map } end
+    if v then out[#out + 1] = { T("Most killing blows"), Commas(v), e.map } end
     v, e = Best(matches, MyField("hk"), more)
-    if v then out[#out + 1] = { "Most honorable kills", Commas(v), e.map } end
+    if v then out[#out + 1] = { T("Most honorable kills"), Commas(v), e.map } end
     v, e = Best(matches, MyField("dmg"), more)
-    if v then out[#out + 1] = { "Most damage", Short(v), e.map } end
+    if v then out[#out + 1] = { T("Most damage"), Short(v), e.map } end
     v, e = Best(matches, MyField("heal"), more)
-    if v and v > 0 then out[#out + 1] = { "Most healing", Short(v), e.map } end
+    if v and v > 0 then out[#out + 1] = { T("Most healing"), Short(v), e.map } end
     -- Best win streak
     local run, bestRun = 0, 0
     for _, h in ipairs(history) do
         if h.won == true then run = run + 1 if run > bestRun then bestRun = run end
         elseif h.won == false then run = 0 end
     end
-    if bestRun > 0 then out[#out + 1] = { "Best win streak", bestRun .. " in a row", "" } end
+    if bestRun > 0 then out[#out + 1] = { T("Best win streak"), TF("%d in a row", bestRun), "" } end
     v, e = Best(history, function(h) return h.won == true and Num(h.duration) and h.duration > 60 and h.duration or nil end, function(a, b) return a < b end)
-    if v then out[#out + 1] = { "Fastest win", Clock(v), e.map } end
+    if v then out[#out + 1] = { T("Fastest win"), Clock(v), e.map } end
     v, e = Best(history, function(h) return Num(h.honor) and h.honor > 0 and h.honor or nil end, more)
-    if v then out[#out + 1] = { "Most honor in a match", Commas(v), e.map } end
+    if v then out[#out + 1] = { T("Most honor in a match"), Commas(v), e.map } end
     v, e = Best(history, function(h) return Num(h.duration) end, more)
-    if v then out[#out + 1] = { "Longest match", Clock(v), e.map } end
+    if v then out[#out + 1] = { T("Longest match"), Clock(v), e.map } end
     return out
 end
 
 local function MapTable(history)
     local byMap, list = {}, {}
     for _, e in ipairs(history) do
-        local m = byMap[e.map or "Unknown"]
+        local m = byMap[e.map or T("Unknown")]
         if not m then
-            m = { name = e.map or "Unknown", won = 0, lost = 0 }
+            m = { name = e.map or T("Unknown"), won = 0, lost = 0 }
             byMap[m.name] = m
             list[#list + 1] = m
         end
@@ -572,23 +586,23 @@ local function RenderOverview()
         card.sub:SetPoint("TOPLEFT", 12, frac and -78 or -70)
     end
     if c then
-        SetCard(1, "HONOR", Commas(c.honorValue), isMe and session.honor > 0 and ("+" .. Commas(session.honor) .. " this session") or "")
+        SetCard(1, T("HONOR"), Commas(c.honorValue), isMe and session.honor > 0 and TF("+%s this session", Commas(session.honor)) or "")
         if isMe and session.honor > 0 then cards[1].sub:SetTextColor(WIN[1], WIN[2], WIN[3]) end
         local earned, max = Num(c.conquestEarned), Num(c.conquestMax)
         if earned and max and max > 0 then
-            SetCard(2, "CONQUEST", Commas(c.conquestValue), Commas(earned) .. " / " .. Commas(max) .. " this week", earned / max, { 0.85, 0.62, 0.2 })
+            SetCard(2, T("CONQUEST"), Commas(c.conquestValue), TF("%s / %s this week", Commas(earned), Commas(max)), earned / max, { 0.85, 0.62, 0.2 })
         else
-            SetCard(2, "CONQUEST", Commas(c.conquestValue), earned and (Commas(earned) .. " earned, no cap") or "")
+            SetCard(2, T("CONQUEST"), Commas(c.conquestValue), earned and TF("%s earned, no cap", Commas(earned)) or "")
         end
         local lvl = Num(c.honorLevelValue)
         local xp, xpMax = Num(c.honorXP), Num(c.honorXPMax)
         if lvl and xp and xpMax and xpMax > 0 then
-            SetCard(3, "HONOR LEVEL", tostring(lvl), math.floor(xp / xpMax * 100) .. "% to " .. (lvl + 1), xp / xpMax)
+            SetCard(3, T("HONOR LEVEL"), tostring(lvl), math.floor(xp / xpMax * 100) .. "% to " .. (lvl + 1), xp / xpMax)
         else
-            SetCard(3, "HONOR LEVEL", lvl and tostring(lvl) or "?", "")
+            SetCard(3, T("HONOR LEVEL"), lvl and tostring(lvl) or "?", "")
         end
         local shuffle, blitz = Num(c.soloShuffleRatingValue), Num(c.blitzRating)
-        SetCard(4, "RATINGS", shuffle and Commas(shuffle) or "None", "Solo Shuffle   ·   Blitz " .. (blitz and Commas(blitz) or "none"))
+        SetCard(4, T("RATINGS"), shuffle and Commas(shuffle) or T("None"), TF("Solo Shuffle   ·   Blitz %s", blitz and Commas(blitz) or T("none")))
     else
         local n, honor, won = 0, 0, 0
         for _ in pairs(Chars()) do n = n + 1 end
@@ -596,17 +610,17 @@ local function RenderOverview()
             honor = honor + (Num(e.honor) or 0)
             if e.won == true then won = won + 1 end
         end
-        SetCard(1, "CHARACTERS", tostring(n), "with stats saved")
-        SetCard(2, "BATTLEGROUNDS", Commas(#history), "recorded")
-        SetCard(3, "WINS", Commas(won), "recorded")
-        SetCard(4, "HONOR EARNED", Short(honor), "in recorded matches")
+        SetCard(1, T("CHARACTERS"), tostring(n), T("with stats saved"))
+        SetCard(2, T("BATTLEGROUNDS"), Commas(#history), "recorded")
+        SetCard(3, T("WINS"), Commas(won), "recorded")
+        SetCard(4, T("HONOR EARNED"), Short(honor), T("in recorded matches"))
     end
 
     -- Win rate: the game's own lifetime count when we have it
     local wr = ov.wr
     local won, played = c and Num(tonumber(c.bgWon)), c and Num(tonumber(c.bgPlayed))
     if won and played and played > 0 then
-        wr.scope:SetText("all time")
+        wr.scope:SetText(T("all time"))
     else
         won, played = 0, 0
         for _, e in ipairs(history) do
@@ -623,13 +637,13 @@ local function RenderOverview()
         wr.bar:Set(pct, WIN)
         wr.won:SetText(Commas(won))
         wr.lost:SetText(Commas(played - won))
-        wr.played:SetText(Commas(played) .. " played")
+        wr.played:SetText(TF("%s played", Commas(played)))
     else
         wr.pct:SetText("?")
         wr.pct:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
         wr.bar:Set(0, WIN)
         wr.won:SetText("0") wr.lost:SetText("0")
-        wr.played:SetText("No battlegrounds yet")
+        wr.played:SetText(T("No battlegrounds yet"))
     end
 
     -- Recent form
@@ -659,14 +673,14 @@ local function RenderOverview()
         streak = streak + 1
     end
     if streak >= 2 then
-        form.streak:SetText(kind and ("On a " .. streak .. " win streak") or (streak .. " losses in a row"))
+        form.streak:SetText(kind and TF("On a %d win streak", streak) or TF("%d losses in a row", streak))
         local col = kind and WIN or LOSS
         form.streak:SetTextColor(col[1], col[2], col[3])
     elseif #history > 0 then
-        form.streak:SetText(kind and "Won the last one" or "Lost the last one")
+        form.streak:SetText(kind and T("Won the last one") or T("Lost the last one"))
         form.streak:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
     else
-        form.streak:SetText("No battlegrounds recorded yet")
+        form.streak:SetText(T("No battlegrounds recorded yet"))
         form.streak:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
     end
     local run, bestRun, durSum, durN, honSum, honN = 0, 0, 0, 0, 0, 0
@@ -675,9 +689,9 @@ local function RenderOverview()
         if Num(e.duration) and e.duration > 0 then durSum, durN = durSum + e.duration, durN + 1 end
         if Num(e.honor) and e.honor > 0 then honSum, honN = honSum + e.honor, honN + 1 end
     end
-    form.line1:SetText(#last > 0 and (w20 .. " won, " .. l20 .. " lost in your last " .. #last .. "   ·   Best streak: " .. bestRun) or "")
-    form.line2:SetText((durN > 0 and ("Average match " .. Clock(durSum / durN)) or "")
-        .. ((durN > 0 and honN > 0) and "   ·   " or "") .. (honN > 0 and ("Average honor " .. Commas(honSum / honN)) or ""))
+    form.line1:SetText(#last > 0 and TF("%d won, %d lost in your last %d   ·   Best streak: %d", w20, l20, #last, bestRun) or "")
+    form.line2:SetText((durN > 0 and TF("Average match %s", Clock(durSum / durN)) or "")
+        .. ((durN > 0 and honN > 0) and "   ·   " or "") .. (honN > 0 and TF("Average honor %s", Commas(honSum / honN)) or ""))
 
     -- Maps
     local list = MapTable(history)
@@ -693,24 +707,24 @@ local function RenderOverview()
             r.bar:Set(pct, col)
             r.pct:SetText(math.floor(pct * 100 + 0.5) .. "%")
             r.pct:SetTextColor(col[1], col[2], col[3])
-            r.games:SetText(games .. (games == 1 and " game" or " games"))
+            r.games:SetText(games == 1 and T("1 game") or TF("%d games", games))
         end
     end
 
     -- Records
     local recs = BuildRecords(history, matches)
-    if list[1] then table.insert(recs, 1, { "Favorite map", list[1].name, (list[1].won + list[1].lost) .. " games" }) end
+    if list[1] then table.insert(recs, 1, { T("Favorite map"), list[1].name, TF("%d games", list[1].won + list[1].lost) }) end
     for i, r in ipairs(ov.rec.rows) do
         local x = recs[i]
         r.label:SetText(x and x[1] or "")
         r.value:SetText(x and x[2] or "")
         r.note:SetText(x and x[3] or "")
     end
-    if #recs == 0 then ov.rec.rows[1].label:SetText("Play a few battlegrounds to set your records.") end
+    if #recs == 0 then ov.rec.rows[1].label:SetText(T("Play a few battlegrounds to set your records.")) end
 end
 
 -- ----- This Match -----
-local mp = NewPage("match", "THIS MATCH")
+local mp = NewPage("match", T("THIS MATCH"))
 local MAX_OBJ = 3
 do
     -- Picker: previous, the match, next
@@ -742,15 +756,15 @@ do
     b.info2 = FS(b, "GameFontHighlightSmall", MUTED)
     b.info2:SetPoint("TOPLEFT", 16, -70)
     local sx, sw = 340, 250
-    b.scoreLabel = Label(b, "FINAL SCORE", sx, 12)
-    b.aName = FS(b, "GameFontNormal", BLUE) b.aName:SetPoint("TOPLEFT", sx, -30) b.aName:SetText("Alliance")
+    b.scoreLabel = Label(b, T("FINAL SCORE"), sx, 12)
+    b.aName = FS(b, "GameFontNormal", BLUE) b.aName:SetPoint("TOPLEFT", sx, -30) b.aName:SetText(T("Alliance"))
     b.aVal = FS(b, FSMALL, BLUE, "RIGHT") b.aVal:SetPoint("TOPRIGHT", b, "TOPLEFT", sx + sw, -28)
     b.aBar = Bar(b, sw, 7) b.aBar:SetPoint("TOPLEFT", sx, -48)
-    b.hName = FS(b, "GameFontNormal", RED) b.hName:SetPoint("TOPLEFT", sx, -58) b.hName:SetText("Horde")
+    b.hName = FS(b, "GameFontNormal", RED) b.hName:SetPoint("TOPLEFT", sx, -58) b.hName:SetText(T("Horde"))
     b.hVal = FS(b, FSMALL, RED, "RIGHT") b.hVal:SetPoint("TOPRIGHT", b, "TOPLEFT", sx + sw, -56)
     b.hBar = Bar(b, sw, 7) b.hBar:SetPoint("TOPLEFT", sx, -76)
     local rx = CW - 210
-    b.rewLabel = Label(b, "REWARDS", rx, 12)
+    b.rewLabel = Label(b, T("REWARDS"), rx, 12)
     b.rew1 = FS(b, FSMALL) b.rew1:SetPoint("TOPLEFT", rx, -30)
     Theme(b.rew1, "text", "gold", 1)
     b.rew2 = FS(b, "GameFontHighlight", TEXT) b.rew2:SetPoint("TOPLEFT", rx, -52)
@@ -760,7 +774,7 @@ do
     -- Your match tiles
     mp.youLabel = FS(mp.body, "GameFontNormalSmall", MUTED)
     mp.youLabel:SetPoint("TOPLEFT", 0, -124)
-    mp.youLabel:SetText("YOUR MATCH")
+    mp.youLabel:SetText(T("YOUR MATCH"))
     mp.tiles = {}
     for i = 1, 8 do
         local t = CreateFrame("Frame", nil, mp.body, "BackdropTemplate")
@@ -783,9 +797,9 @@ do
     -- Team vs team
     local tw = math.floor(CW * 0.56)
     local tv = Card(mp.body, 0, 226, tw, 176)
-    Label(tv, "TEAM VS TEAM")
-    tv.a = FS(tv, "GameFontNormalSmall", BLUE, "RIGHT") tv.a:SetPoint("TOPRIGHT", tv, "TOPLEFT", tw / 2 - 20, -10) tv.a:SetText("ALLIANCE")
-    tv.h = FS(tv, "GameFontNormalSmall", RED) tv.h:SetPoint("TOPLEFT", tw / 2 + 20, -10) tv.h:SetText("HORDE")
+    Label(tv, T("TEAM VS TEAM"))
+    tv.a = FS(tv, "GameFontNormalSmall", BLUE, "RIGHT") tv.a:SetPoint("TOPRIGHT", tv, "TOPLEFT", tw / 2 - 20, -10) tv.a:SetText(T("ALLIANCE"))
+    tv.h = FS(tv, "GameFontNormalSmall", RED) tv.h:SetPoint("TOPLEFT", tw / 2 + 20, -10) tv.h:SetText(T("HORDE"))
     tv.rows = {}
     local bw = tw / 2 - 115
     for i = 1, 5 + MAX_OBJ - 1 do
@@ -804,7 +818,7 @@ do
 
     local sx = tw + 12
     local so = Card(mp.body, sx, 226, CW - sx, 176)
-    Label(so, "MATCH STANDOUTS")
+    Label(so, T("MATCH STANDOUTS"))
     so.rows = {}
     for i = 1, 6 do
         local r = {}
@@ -821,9 +835,9 @@ do
     -- Scoreboard
     local sbY = 414
     local sb = Card(mp.body, 0, sbY, CW, PAGE_H - sbY - 4)
-    Label(sb, "SCOREBOARD")
+    Label(sb, T("SCOREBOARD"))
     sb.tabs = {}
-    for i, def in ipairs({ { 1, "Alliance" }, { 0, "Horde" }, { "both", "Both" } }) do
+    for i, def in ipairs({ { 1, T("Alliance") }, { 0, T("Horde") }, { "both", T("Both") } }) do
         local t = Tab(sb, def[2], 86)
         t:SetPoint("TOPLEFT", 110 + (i - 1) * 90, -7)
         t.team = def[1]
@@ -832,7 +846,7 @@ do
     end
     sb.hint = FS(sb, "GameFontHighlightSmall", MUTED, "RIGHT")
     sb.hint:SetPoint("TOPRIGHT", -12, -10)
-    sb.hint:SetText("Click a column to sort   ·   Mouse wheel to scroll")
+    sb.hint:SetText(T("Click a column to sort   ·   Mouse wheel to scroll"))
     sb.heads = {}
     sb.rows = {}
     sb.visible = math.floor((PAGE_H - sbY - 4 - 52) / 16)
@@ -856,18 +870,18 @@ end
 -- Scoreboard columns for one match: fixed ones plus the map's own
 local function BoardColumns(m)
     local cols = {
-        { key = "name", name = "NAME", w = 128, left = true },
-        { key = "spec", name = "SPEC", w = 96, left = true },
-        { key = "kb", name = "KB", w = 36 },
-        { key = "hk", name = "HK", w = 38 },
-        { key = "deaths", name = "DEATHS", w = 54 },
-        { key = "dmg", name = "DAMAGE", w = 62, short = true },
-        { key = "heal", name = "HEALING", w = 64, short = true },
+        { key = "name", name = T("NAME"), w = 128, left = true },
+        { key = "spec", name = T("SPEC"), w = 96, left = true },
+        { key = "kb", name = T("KB"), w = 36 },
+        { key = "hk", name = T("HK"), w = 38 },
+        { key = "deaths", name = T("DEATHS"), w = 54 },
+        { key = "dmg", name = T("DAMAGE"), w = 62, short = true },
+        { key = "heal", name = T("HEALING"), w = 64, short = true },
     }
     for c = 1, math.min(MAX_OBJ, #(m.columns or {})) do
         cols[#cols + 1] = { key = "obj", obj = c, name = (m.columns[c] or ""):upper(), w = 104 }
     end
-    cols[#cols + 1] = { key = "honor", name = "HONOR", w = 50 }
+    cols[#cols + 1] = { key = "honor", name = T("HONOR"), w = 50 }
     -- Spread the numbers across the width that's left
     local fixed = 0
     for _, col in ipairs(cols) do fixed = fixed + col.w end
@@ -923,13 +937,13 @@ local function RenderMatch()
     mp.body:SetShown(m ~= nil)
     mp.empty:SetShown(m == nil)
     if not m then
-        mp.pickText:SetText("No matches yet")
+        mp.pickText:SetText(T("No matches yet"))
         mp.live:SetText("")
-        mp.empty:SetText("Play a battleground and the full scoreboard shows up here, live while you play and saved after. Your most recent matches are kept.")
+        mp.empty:SetText(T("Play a battleground and the full scoreboard shows up here, live while you play and saved after. Your most recent matches are kept."))
         return
     end
-    mp.pickText:SetText((m.map or "Unknown") .. "   ·   " .. (m.live and "Now" or When(m.time)))
-    mp.live:SetText(m.live and "LIVE" or (V.matchIndex .. " of " .. n))
+    mp.pickText:SetText((m.map or T("Unknown")) .. "   ·   " .. (m.live and T("Now") or When(m.time)))
+    mp.live:SetText(m.live and T("LIVE") or TF("%d of %d", V.matchIndex, n))
     mp.live:SetTextColor(m.live and WIN[1] or MUTED[1], m.live and WIN[2] or MUTED[2], m.live and WIN[3] or MUTED[3])
 
     local my = m.myFaction or 1
@@ -938,31 +952,31 @@ local function RenderMatch()
     -- Banner
     local b = mp.banner
     local res, col
-    if m.live then res, col = "IN PROGRESS", GOLDT
-    elseif m.won == true then res, col = "VICTORY", WIN
-    elseif m.won == false then res, col = "DEFEAT", LOSS
-    else res, col = "MATCH OVER", GOLDT end
+    if m.live then res, col = T("IN PROGRESS"), GOLDT
+    elseif m.won == true then res, col = T("VICTORY"), WIN
+    elseif m.won == false then res, col = T("DEFEAT"), LOSS
+    else res, col = T("MATCH OVER"), GOLDT end
     b.result:SetText(res)
     b.result:SetTextColor(col[1], col[2], col[3])
     Gradient(b.glow, "HORIZONTAL", col[1], col[2], col[3], 0.35, col[1], col[2], col[3], 0)
-    b.info:SetText((m.map or "Unknown") .. "   ·   " .. Clock(m.duration) .. "   ·   Battleground")
-    b.info2:SetText(((me and me.spec) or m.mySpec) and ("You played " .. ((me and me.spec) or m.mySpec) .. "   ·   " .. TeamName(my)) or TeamName(my))
+    b.info:SetText((m.map or T("Unknown")) .. "   ·   " .. Clock(m.duration) .. "   ·   " .. T("Battleground"))
+    b.info2:SetText(((me and me.spec) or m.mySpec) and (TF("You played %s", (me and me.spec) or m.mySpec) .. "   ·   " .. TeamName(my)) or TeamName(my))
     local a, h = Num(m.scoreA), Num(m.scoreH)
     local showScore = a ~= nil and h ~= nil
     for _, o in ipairs({ b.scoreLabel, b.aName, b.aVal, b.aBar, b.hName, b.hVal, b.hBar }) do o:SetShown(showScore) end
     if showScore then
         local cap = Num(m.scoreMax)
         if not cap or cap <= 0 then cap = math.max(a, h, 1) end
-        b.scoreLabel:SetText(m.live and "SCORE" or "FINAL SCORE")
+        b.scoreLabel:SetText(m.live and "SCORE" or T("FINAL SCORE"))
         b.aVal:SetText(Commas(a)) b.hVal:SetText(Commas(h))
         b.aBar:Set(a / cap, BLUE) b.hBar:Set(h / cap, RED)
     end
     local honor = Num(m.honor) or (me and Num(me.honor))
     b.rewLabel:SetShown(not m.live)
-    b.rew1:SetText((not m.live and honor and honor > 0) and ("+" .. Commas(honor) .. " honor") or "")
-    b.rew2:SetText((not m.live and Num(m.conquest) and m.conquest > 0) and ("+" .. Commas(m.conquest) .. " conquest") or "")
+    b.rew1:SetText((not m.live and honor and honor > 0) and TF("+%s honor", Commas(honor)) or "")
+    b.rew2:SetText((not m.live and Num(m.conquest) and m.conquest > 0) and TF("+%s conquest", Commas(m.conquest)) or "")
     local rc = me and Num(me.ratingChange)
-    b.rew3:SetText((rc and rc ~= 0) and ("Rating " .. (rc > 0 and "+" or "") .. rc) or "")
+    b.rew3:SetText((rc and rc ~= 0) and TF("Rating %s", (rc > 0 and "+" or "") .. rc) or "")
 
     -- Your match tiles, with where you ranked on your team
     local function Rank(field, obj, ascending)
@@ -979,15 +993,15 @@ local function RenderMatch()
         return better
     end
     local tiles = {
-        { "KILLING BLOWS", "kb" }, { "HONOR KILLS", "hk" }, { "DEATHS", "deaths", nil, true },
-        { "DAMAGE", "dmg", nil, false, true }, { "HEALING", "heal", nil, false, true },
+        { T("KILLING BLOWS"), "kb" }, { T("HONOR KILLS"), "hk" }, { T("DEATHS"), "deaths", nil, true },
+        { T("DAMAGE"), "dmg", nil, false, true }, { T("HEALING"), "heal", nil, false, true },
     }
     for c = 1, math.min(2, #(m.columns or {})) do
         tiles[#tiles + 1] = { (m.columns[c] or ""):upper(), nil, c }
     end
-    tiles[#tiles + 1] = { "HONOR", "honor", nil, false, false, true }
+    tiles[#tiles + 1] = { T("HONOR"), "honor", nil, false, false, true }
     mp.noMe:SetShown(me == nil)
-    mp.noMe:SetText("Your line isn't on the scoreboard yet. It fills in once the game shares it.")
+    mp.noMe:SetText(T("Your line isn't on the scoreboard yet. It fills in once the game shares it."))
     local count = #tiles
     local tw = (CW - (count - 1) * 8) / count
     for i, t in ipairs(mp.tiles) do
@@ -1004,9 +1018,9 @@ local function RenderMatch()
             local r = (not def[6]) and Rank(def[2], def[3], def[4]) or nil
             if r then
                 if def[4] then
-                    t.note:SetText(r == 1 and "fewest on team" or (Ordinal(r) .. " fewest"))
+                    t.note:SetText(r == 1 and T("fewest on team") or TF("%s fewest", Ordinal(r)))
                 else
-                    t.note:SetText(Ordinal(r) .. " on team")
+                    t.note:SetText(TF("%s on team", Ordinal(r)))
                 end
                 local c = (r == 1) and WIN or MUTED
                 t.note:SetTextColor(c[1], c[2], c[3])
@@ -1018,11 +1032,11 @@ local function RenderMatch()
 
     -- Team vs team
     local rows = {
-        { "Killing Blows", function(p) return p.kb end },
-        { "Honorable Kills", function(p) return p.hk end },
-        { "Deaths", function(p) return p.deaths end },
-        { "Damage", function(p) return p.dmg end, true },
-        { "Healing", function(p) return p.heal end, true },
+        { T("Killing Blows"), function(p) return p.kb end },
+        { T("Honorable Kills"), function(p) return p.hk end },
+        { T("Deaths"), function(p) return p.deaths end },
+        { T("Damage"), function(p) return p.dmg end, true },
+        { T("Healing"), function(p) return p.heal end, true },
     }
     for c = 1, math.min(MAX_OBJ - 1, #(m.columns or {})) do
         rows[#rows + 1] = { m.columns[c], function(p) return p.obj and p.obj[c] end }
@@ -1046,14 +1060,14 @@ local function RenderMatch()
 
     -- Standouts: who led the whole match
     local stand = {
-        { "Top damage", function(p) return p.dmg end, true },
-        { "Top healing", function(p) return p.heal end, true },
-        { "Most killing blows", function(p) return p.kb end },
-        { "Most honorable kills", function(p) return p.hk end },
-        { "Fewest deaths", function(p) return p.deaths end, false, true },
+        { T("Top damage"), function(p) return p.dmg end, true },
+        { T("Top healing"), function(p) return p.heal end, true },
+        { T("Most killing blows"), function(p) return p.kb end },
+        { T("Most honorable kills"), function(p) return p.hk end },
+        { T("Fewest deaths"), function(p) return p.deaths end, false, true },
     }
     if m.columns and m.columns[1] then
-        stand[#stand + 1] = { "Most " .. m.columns[1]:lower(), function(p) return p.obj and p.obj[1] end }
+        stand[#stand + 1] = { TF("Most %s", m.columns[1]:lower()), function(p) return p.obj and p.obj[1] end }
     end
     for i, r in ipairs(mp.so.rows) do
         local def = stand[i]
@@ -1160,7 +1174,7 @@ local function RenderMatch()
                 cell:SetJustifyH(col.left and "LEFT" or "RIGHT")
                 local v = Value(p, col)
                 if col.key == "name" then
-                    cell:SetText((p.short or p.name or "?") .. (p == me and "  (you)" or ""))
+                    cell:SetText((p.short or p.name or "?") .. (p == me and ("  " .. T("(you)")) or ""))
                     cell:SetTextColor(ClassColor(p.class))
                 elseif col.key == "spec" then
                     cell:SetText(v or "")
@@ -1179,26 +1193,26 @@ local function RenderMatch()
 end
 
 -- ----- Match History -----
-local hp = NewPage("history", "MATCH HISTORY")
+local hp = NewPage("history", T("MATCH HISTORY"))
 do
-    hp.reset = Button(hp, "Reset History", 130, 22)
+    hp.reset = Button(hp, T("Reset History"), 130, 22)
     hp.reset:SetPoint("TOPRIGHT", hp, "TOPRIGHT", 0, 0)
     hp.reset:SetScript("OnClick", function()
         if V.key == ALL then
-            print(S.CHAT_TAG .. "Pick one character in the sidebar to reset their history.")
+            print(S.CHAT_TAG .. T("Pick one character in the sidebar to reset their history."))
             return
         end
         Stats.ResetHistory(V.key)
     end)
     hp.note = FS(hp, "GameFontHighlightSmall", MUTED, "RIGHT")
     hp.note:SetPoint("RIGHT", hp.reset, "LEFT", -12, 0)
-    hp.note:SetText("Click a match for its full scoreboard   ·   Mouse wheel to scroll")
+    hp.note:SetText(T("Click a match for its full scoreboard   ·   Mouse wheel to scroll"))
 
     local card = Card(hp.body, 0, 28, CW, PAGE_H - 32)
     hp.card = card
     hp.cols = {
-        { "RESULT", 64, true }, { "MAP", 170, true }, { "LENGTH", 66 }, { "KB", 50 }, { "DEATHS", 64 },
-        { "DAMAGE", 80 }, { "HEALING", 80 }, { "HONOR", 70 }, { "WHEN", CW - 24 - 644 },
+        { T("RESULT"), 64, true }, { T("MAP"), 170, true }, { T("LENGTH"), 66 }, { T("KB"), 50 }, { T("DEATHS"), 64 },
+        { T("DAMAGE"), 80 }, { T("HEALING"), 80 }, { T("HONOR"), 70 }, { "WHEN", CW - 24 - 644 },
     }
     local x = 12
     for _, c in ipairs(hp.cols) do
@@ -1234,8 +1248,8 @@ do
         r:SetScript("OnEnter", function(self)
             if self.matchTime then return end
             GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-            GameTooltip:AddLine("No full scoreboard for this one", 1, 1, 1)
-            GameTooltip:AddLine("Full scoreboards are kept for your most recent matches. Set how many on the PvP Stats settings page.", 1, 0.82, 0, true)
+            GameTooltip:AddLine(T("No full scoreboard for this one"), 1, 1, 1)
+            GameTooltip:AddLine(T("Full scoreboards are kept for your most recent matches. Set how many on the PvP Stats settings page."), 1, 0.82, 0, true)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
@@ -1255,7 +1269,7 @@ local function RenderHistory()
     for _, m in ipairs(matches) do if m.time then byTime[m.time] = m end end
     hp.body:SetShown(#history > 0)
     hp.empty:SetShown(#history == 0)
-    hp.empty:SetText("No battlegrounds recorded yet. Every battleground you finish shows up here.")
+    hp.empty:SetText(T("No battlegrounds recorded yet. Every battleground you finish shows up here."))
     local n = #history
     V.historyOffset = math.max(0, math.min(V.historyOffset, n - hp.visible))
     for i, r in ipairs(hp.rows) do
@@ -1266,10 +1280,10 @@ local function RenderHistory()
             local me = m and MyRow(m)
             r.matchTime = m and m.time or nil
             r.bg:SetColorTexture(1, 1, 1, (i % 2 == 1) and 0.03 or 0)
-            local res = (e.won == true and "Won") or (e.won == false and "Lost") or "Done"
+            local res = (e.won == true and T("Won")) or (e.won == false and T("Lost")) or T("Done")
             local rc = (e.won == true and WIN) or (e.won == false and LOSS) or MUTED
             local vals = {
-                res, e.map or "Unknown", Clock(e.duration),
+                res, e.map or T("Unknown"), Clock(e.duration),
                 me and Commas(me.kb) or "", me and Commas(me.deaths) or "",
                 me and Short(me.dmg) or "", me and Short(me.heal) or "",
                 (Num(e.honor) and e.honor > 0) and ("+" .. Commas(e.honor)) or "", When(e.time),
@@ -1287,11 +1301,11 @@ local function RenderHistory()
 end
 
 -- ----- Records -----
-local rp = NewPage("records", "RECORDS")
+local rp = NewPage("records", T("RECORDS"))
 do
     local w = (CW - 24) / 3
     rp.cards = {}
-    for i, title in ipairs({ "PERSONAL RECORDS", "CAREER", "RATED" }) do
+    for i, title in ipairs({ T("PERSONAL RECORDS"), "CAREER", "RATED" }) do
         local c = Card(rp.body, (i - 1) * (w + 12), 28, w, PAGE_H - 32)
         Label(c, title)
         c.rows = {}
@@ -1354,7 +1368,7 @@ local function RenderRecords()
     for _, x in ipairs(recs) do
         rows[#rows + 1] = { x[1] .. ((x[3] and x[3] ~= "") and ("   |cff9d978b" .. x[3] .. "|r") or ""), x[2] }
     end
-    if list[1] then rows[#rows + 1] = { "Favorite map   |cff9d978b" .. list[1].name .. "|r", (list[1].won + list[1].lost) .. " games" } end
+    if list[1] then rows[#rows + 1] = { T("Favorite map") .. "   |cff9d978b" .. list[1].name .. "|r", TF("%d games", list[1].won + list[1].lost) } end
     local bestMap, bestPct
     for _, mm in ipairs(list) do
         local g = mm.won + mm.lost
@@ -1363,40 +1377,40 @@ local function RenderRecords()
             if not bestPct or pct > bestPct then bestMap, bestPct = mm.name, pct end
         end
     end
-    if bestMap then rows[#rows + 1] = { "Best map   |cff9d978b" .. bestMap .. ", 5+ games|r", math.floor(bestPct * 100 + 0.5) .. "%" } end
-    if #rows == 0 then rows[1] = { "Play a few battlegrounds to set records", "" } end
+    if bestMap then rows[#rows + 1] = { T("Best map") .. "   |cff9d978b" .. bestMap .. ", " .. T("5+ games") .. "|r", math.floor(bestPct * 100 + 0.5) .. "%" } end
+    if #rows == 0 then rows[1] = { T("Play a few battlegrounds to set records"), "" } end
     FillCard(rp.cards[1], rows)
 
     local c = V.key ~= ALL and Chars()[V.key] or nil
     if c then
         FillCard(rp.cards[2], {
-            { head = "BATTLEGROUNDS" },
-            { "Played", Val(c.bgPlayed) }, { "Won", Val(c.bgWon) }, { "Lost", Val(c.bgLost) },
+            { head = T("BATTLEGROUNDS") },
+            { T("Played"), Val(c.bgPlayed) }, { T("Won"), Val(c.bgWon) }, { T("Lost"), Val(c.bgLost) },
             "",
-            { head = "KILLS" },
-            { "Honorable kills", Val(c.totalHonorableKills) },
-            { "In battlegrounds", Val(c.battlegroundHonorableKills) },
-            { "Killing blows", Val(c.totalKillingBlowsValue) },
-            { "In battlegrounds", Val(c.battlegroundKillingBlowsValue) },
-            { "Total kills", Val(c.totalKillsValue) },
+            { head = T("KILLS") },
+            { T("Honorable kills"), Val(c.totalHonorableKills) },
+            { T("In battlegrounds"), Val(c.battlegroundHonorableKills) },
+            { T("Killing blows"), Val(c.totalKillingBlowsValue) },
+            { T("In battlegrounds"), Val(c.battlegroundKillingBlowsValue) },
+            { T("Total kills"), Val(c.totalKillsValue) },
             "",
-            { head = "DEATHS" },
-            { "Total deaths", Val(c.totalDeathsValue) },
-            { "In battlegrounds", Val(c.battlegroundDeathsValue) },
+            { head = T("DEATHS") },
+            { T("Total deaths"), Val(c.totalDeathsValue) },
+            { T("In battlegrounds"), Val(c.battlegroundDeathsValue) },
         })
         FillCard(rp.cards[3], {
-            { head = "SOLO BATTLEGROUND BLITZ" },
-            { "Rating", Val(c.blitzRating) }, { "Season best", Val(c.bestRatingValue) },
-            { "Rank", Val(c.currentRankValue) }, { "Games won", Val(c.gamesWonValue) },
-            { "Games played", Val(c.gamesPlayedValue) }, { "Most played spec", Val(c.mostPlayedSpecValue) },
+            { head = T("SOLO BATTLEGROUND BLITZ") },
+            { T("Rating"), Val(c.blitzRating) }, { T("Season best"), Val(c.bestRatingValue) },
+            { T("Rank"), Val(c.currentRankValue) }, { T("Games won"), Val(c.gamesWonValue) },
+            { T("Games played"), Val(c.gamesPlayedValue) }, { T("Most played spec"), Val(c.mostPlayedSpecValue) },
             "",
-            { head = "SOLO SHUFFLE" },
-            { "Rating", Val(c.soloShuffleRatingValue) }, { "Season best", Val(c.shuffleBestRatingValue) },
-            { "Rounds won", Val(c.shuffleRoundsWonValue) }, { "Rounds played", Val(c.shuffleRoundsPlayedValue) },
-            { "Most played spec", Val(c.shuffleMostPlayedSpecValue) },
+            { head = T("SOLO SHUFFLE") },
+            { T("Rating"), Val(c.soloShuffleRatingValue) }, { T("Season best"), Val(c.shuffleBestRatingValue) },
+            { T("Rounds won"), Val(c.shuffleRoundsWonValue) }, { T("Rounds played"), Val(c.shuffleRoundsPlayedValue) },
+            { T("Most played spec"), Val(c.shuffleMostPlayedSpecValue) },
             "",
-            { head = "CONQUEST" },
-            { "Conquest", Val(c.conquestValue) }, { "This week", Val(c.conquestCapValue) },
+            { head = T("CONQUEST") },
+            { T("Conquest"), Val(c.conquestValue) }, { T("This week"), Val(c.conquestCapValue) },
         })
     else
         local played, won, hk = 0, 0, 0
@@ -1406,26 +1420,185 @@ local function RenderRecords()
             hk = hk + (tonumber(ch.totalHonorableKills) or 0)
         end
         FillCard(rp.cards[2], {
-            { head = "ALL CHARACTERS" },
-            { "Battlegrounds played", Commas(played) }, { "Won", Commas(won) }, { "Lost", Commas(played - won) },
-            { "Honorable kills", Commas(hk) },
+            { head = T("ALL CHARACTERS") },
+            { T("Battlegrounds played"), Commas(played) }, { T("Won"), Commas(won) }, { T("Lost"), Commas(played - won) },
+            { T("Honorable kills"), Commas(hk) },
         })
-        FillCard(rp.cards[3], { { head = "Pick a character to see their rated stats." } })
+        FillCard(rp.cards[3], { { head = T("Pick a character to see their rated stats.") } })
     end
+end
+
+-- ----- Trends -----
+-- Win rate by the spec you played, by time of day and by day of the week,
+-- from your saved matches. Matches from before the spec was saved take it
+-- from their saved scoreboard when there is one.
+local tp = NewPage("trends", T("TRENDS"))
+do
+    local w = (CW - 24) / 3
+    tp.cards = {}
+    for i, title in ipairs({ T("BY SPEC"), T("BY TIME OF DAY"), T("BY DAY OF THE WEEK") }) do
+        local c = Card(tp.body, (i - 1) * (w + 12), 28, w, PAGE_H - 32)
+        Label(c, title)
+        c.rows = {}
+        for j = 1, 22 do
+            local r = {}
+            local y = 34 + (j - 1) * 25
+            r.label = FS(c, "GameFontHighlight", TEXT, "LEFT")
+            r.label:SetPoint("TOPLEFT", 12, -y)
+            r.label:SetWidth(w - 90)
+            r.value = FS(c, "GameFontNormal", GOLDT, "RIGHT")
+            r.value:SetPoint("TOPRIGHT", c, "TOPRIGHT", -12, -y)
+            r.value:SetWidth(80)
+            r.note = FS(c, "GameFontHighlightSmall", MUTED, "LEFT")
+            r.note:SetPoint("TOPLEFT", 12, -(y + 13))
+            c.rows[j] = r
+        end
+        tp.cards[i] = c
+    end
+end
+
+local WEEKDAYS = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
+local DAY_PARTS = {
+    { key = "Morning",   from = 6,  to = 12 },
+    { key = "Afternoon", from = 12, to = 18 },
+    { key = "Evening",   from = 18, to = 24 },
+    { key = "Night",     from = 0,  to = 6 },
+}
+
+-- One row: label with games played, win rate as the value. The best group
+-- with at least 5 games gets a star.
+local function TrendRows(groups, order, best)
+    local rows = {}
+    for _, key in ipairs(order) do
+        local g = groups[key]
+        if g and g.games > 0 then
+            local decided = g.won + g.lost
+            local pct = decided > 0 and (math.floor(g.won / decided * 100 + 0.5) .. "%") or "?"
+            local star = (best and key == best) and " |cffffd100*|r" or ""
+            local label = (g.label or key) .. star .. "   |cff9d978b"
+                .. (g.games == 1 and T("1 game") or TF("%d games", g.games)) .. "|r"
+            rows[#rows + 1] = { label, pct }
+        end
+    end
+    return rows
+end
+
+local function Best(groups)
+    local bestKey, bestPct
+    for key, g in pairs(groups) do
+        local decided = g.won + g.lost
+        if decided >= 5 then
+            local pct = g.won / decided
+            if not bestPct or pct > bestPct then bestKey, bestPct = key, pct end
+        end
+    end
+    return bestKey
+end
+
+local function Add(groups, key, label, e)
+    local g = groups[key]
+    if not g then g = { games = 0, won = 0, lost = 0, label = label }; groups[key] = g end
+    g.games = g.games + 1
+    if e.won == true then g.won = g.won + 1 elseif e.won == false then g.lost = g.lost + 1 end
+end
+
+local function RenderTrends()
+    local history = BGList("history")
+    local matches = BGList("matches")
+    if #history == 0 then
+        tp.body:Hide()
+        tp.empty:SetText(T("No battlegrounds recorded yet. Every battleground you finish shows up here."))
+        tp.empty:Show()
+        return
+    end
+    -- Specs saved with older matches live in their scoreboards
+    local specAt = {}
+    for _, m in ipairs(matches) do
+        if m.time and m.mySpec then specAt[m.time] = m.mySpec end
+    end
+
+    local bySpec, specOrder = {}, {}
+    local byPart, byDay = {}, {}
+    for _, e in ipairs(history) do
+        local spec = e.spec or (e.time and specAt[e.time])
+        if spec then
+            if not bySpec[spec] then specOrder[#specOrder + 1] = spec end
+            Add(bySpec, spec, spec, e)
+        end
+        if e.time then
+            local okD, t = pcall(date, "*t", e.time)
+            if okD and type(t) == "table" then
+                for _, part in ipairs(DAY_PARTS) do
+                    if t.hour >= part.from and t.hour < part.to then
+                        Add(byPart, part.key, T(part.key), e)
+                        break
+                    end
+                end
+                local day = WEEKDAYS[t.wday]
+                if day then Add(byDay, day, T(day), e) end
+            end
+        end
+    end
+    table.sort(specOrder, function(a, b) return bySpec[a].games > bySpec[b].games end)
+
+    local specRows = TrendRows(bySpec, specOrder, Best(bySpec))
+    if #specRows == 0 then specRows[1] = { T("Play a few battlegrounds to see this"), "" } end
+    local partOrder = {}
+    for _, part in ipairs(DAY_PARTS) do partOrder[#partOrder + 1] = part.key end
+    local partRows = TrendRows(byPart, partOrder, Best(byPart))
+    partRows[#partRows + 1] = ""
+    for _, part in ipairs(DAY_PARTS) do
+        partRows[#partRows + 1] = { head = TF("%s: %d:00 to %d:00", T(part.key), part.from, part.to % 24) }
+    end
+    local dayRows = TrendRows(byDay, WEEKDAYS, Best(byDay))
+    dayRows[#dayRows + 1] = ""
+    dayRows[#dayRows + 1] = { head = T("* best win rate, 5+ games") }
+
+    FillCard(tp.cards[1], specRows)
+    FillCard(tp.cards[2], partRows)
+    FillCard(tp.cards[3], dayRows)
 end
 
 -- ========== Drawing ==========
 local function SidebarAndHeader()
     local list = Stats.CharacterList()
     local mine = S.GetCharacterKey()
+    -- Characters under level 10 can't join battlegrounds, so they're left
+    -- out. A character saved before levels were kept still shows.
+    local function CanPvP(k)
+        local c = Chars()[k]
+        local level = c and tonumber(c.level)
+        return not (level and level < MIN_PVP_LEVEL)
+    end
     local keys = {}
-    if mine and Chars()[mine] then keys[1] = mine end
-    for _, k in ipairs(list) do if k ~= mine then keys[#keys + 1] = k end end
-    if V.key == nil or (V.key ~= ALL and not Chars()[V.key]) then V.key = keys[1] or ALL end
+    if mine and Chars()[mine] and CanPvP(mine) then keys[1] = mine end
+    for _, k in ipairs(list) do if k ~= mine and CanPvP(k) then keys[#keys + 1] = k end end
+    local listed = false
+    for _, k in ipairs(keys) do if k == V.key then listed = true break end end
+    if V.key == nil or (V.key ~= ALL and not listed) then V.key = keys[1] or ALL end
+
+    -- More characters than rows: the one you're on stays at the top and
+    -- the rest scroll with the mouse wheel
+    local pinned = (mine and keys[1] == mine) and 1 or 0
+    local scrollable = #keys - pinned
+    local rowsFree = MAX_CHARS - pinned
+    V.charMaxOffset = math.max(0, scrollable - rowsFree)
+    V.charOffset = math.max(0, math.min(V.charOffset or 0, V.charMaxOffset))
+    local shown = {}
+    if pinned == 1 then shown[1] = keys[1] end
+    for n = pinned + 1 + V.charOffset, #keys do
+        if #shown >= MAX_CHARS then break end
+        shown[#shown + 1] = keys[n]
+    end
+    if #keys > MAX_CHARS then
+        charLabel:SetText(TF("CHARACTERS (%d)", #keys) .. "  |cff9d978b"
+            .. TF("%d of %d", V.charOffset + 1, V.charMaxOffset + 1) .. "|r")
+    else
+        charLabel:SetText(T("CHARACTER"))
+    end
 
     local i = 0
-    for _, k in ipairs(keys) do
-        if i >= MAX_CHARS then break end
+    for _, k in ipairs(shown) do
         i = i + 1
         local b = charButtons[i]
         local c = Chars()[k]
@@ -1441,7 +1614,7 @@ local function SidebarAndHeader()
     i = i + 1
     local all = charButtons[i]
     all.key = ALL
-    all.t:SetText("All Characters")
+    all.t:SetText(T("All Characters"))
     all.t:SetTextColor(TEXT[1], TEXT[2], TEXT[3])
     all.dot:SetColorTexture(TEXT[1], TEXT[2], TEXT[3], 1)
     all.hl:SetShown(V.key == ALL)
@@ -1454,7 +1627,7 @@ local function SidebarAndHeader()
     pageLine:SetPoint("TOPRIGHT", side, "TOPRIGHT", -12, -y)
     pageLabel:ClearAllPoints()
     pageLabel:SetPoint("TOPLEFT", side, "TOPLEFT", 12, -(y + 12))
-    pageLabel:SetText("PAGES")
+    pageLabel:SetText(T("PAGES"))
     for n, b in ipairs(pageButtons) do
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", side, "TOPLEFT", 6, -(y + 30 + (n - 1) * 31))
@@ -1471,22 +1644,22 @@ local function SidebarAndHeader()
         local class = c.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c.class]
             or (c.class and (c.class:sub(1, 1) .. c.class:sub(2):lower():gsub("knight", " Knight"):gsub("hunter", " Hunter"))) or ""
         local bits = { name }
-        if Num(c.level) then bits[#bits + 1] = "Level " .. c.level .. " " .. (c.specName and (c.specName .. " ") or "") .. class end
+        if Num(c.level) then bits[#bits + 1] = TF("Level %s", c.level) .. " " .. (c.specName and (c.specName .. " ") or "") .. class end
         if c.faction then bits[#bits + 1] = c.faction end
         V.who:SetText(table.concat(bits, "   ·   "))
-        V.updated:SetText(c.lastUpdated and ("Updated " .. When(c.lastUpdated)) or "")
+        V.updated:SetText(c.lastUpdated and TF("Updated %s", When(c.lastUpdated)) or "")
     else
-        V.who:SetText("All Characters")
-        V.updated:SetText("Every character you've logged in with Incoming-BG")
+        V.who:SetText(T("All Characters"))
+        V.updated:SetText(T("Every character you've logged in with Incoming-BG"))
     end
 
     -- Session (only ever the character you're on)
     local s = Stats.Session()
     sess.w:SetText(tostring(s.wins))
     sess.l:SetText(tostring(s.losses))
-    sess.honor:SetText("+" .. Commas(s.honor) .. " honor" .. ((s.conquest or 0) > 0 and ("   +" .. Commas(s.conquest) .. " conquest") or ""))
+    sess.honor:SetText(TF("+%s honor", Commas(s.honor)) .. ((s.conquest or 0) > 0 and ("   " .. TF("+%s conquest", Commas(s.conquest))) or ""))
     local hours = (time() - (s.startedAt or time())) / 3600
-    sess.rate:SetText(hours >= 0.1 and (Commas(s.honor / hours) .. " honor an hour") or "Just logged in")
+    sess.rate:SetText(hours >= 0.1 and TF("%s honor an hour", Commas(s.honor / hours)) or T("Just logged in"))
 end
 
 Render = function()
@@ -1500,7 +1673,8 @@ Render = function()
     if V.page == "overview" then RenderOverview()
     elseif V.page == "match" then RenderMatch()
     elseif V.page == "history" then RenderHistory()
-    elseif V.page == "records" then RenderRecords() end
+    elseif V.page == "records" then RenderRecords()
+    elseif V.page == "trends" then RenderTrends() end
 end
 
 -- Live match: the scoreboard refreshes every few seconds while you watch

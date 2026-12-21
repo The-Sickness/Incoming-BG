@@ -25,6 +25,7 @@
 --    show live health for the whole team at once.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local BGMap = S.BGMap
@@ -451,7 +452,7 @@ subtitle:SetJustifyH("RIGHT")
 local stopTest = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 stopTest:SetSize(70, 18)
 stopTest:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -5, -4)
-stopTest:SetText("End Test")
+stopTest:SetText(T("End Test"))
 stopTest:Hide()
 
 local rows = {}
@@ -575,34 +576,34 @@ local function CreateRow(i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(e.short, 1, 1, 1)
         if e.role == "HEALER" then
-            GameTooltip:AddLine("Healer", 0.2, 1, 0.3)
+            GameTooltip:AddLine(T("Healer"), 0.2, 1, 0.3)
         elseif e.likelyHealer then
-            GameTooltip:AddLine("Likely healer: heals far more than they damage", 1, 0.85, 0.3, true)
+            GameTooltip:AddLine(T("Likely healer: heals far more than they damage"), 1, 0.85, 0.3, true)
         elseif e.role == "TANK" then
-            GameTooltip:AddLine("Tank", 0.4, 0.6, 1)
+            GameTooltip:AddLine(T("Tank"), 0.4, 0.6, 1)
         end
-        if self.isDead then GameTooltip:AddLine("Dead", 0.7, 0.7, 0.7) end
+        if self.isDead then GameTooltip:AddLine(T("Dead"), 0.7, 0.7, 0.7) end
         if e.heal and e.dmg then
             local Abbr = AbbreviateLargeNumbers or tostring
-            GameTooltip:AddLine("Damage " .. Abbr(e.dmg) .. "   Healing " .. Abbr(e.heal), 0.8, 0.8, 0.8)
+            GameTooltip:AddLine(TF("Damage %s   Healing %s", Abbr(e.dmg), Abbr(e.heal)), 0.8, 0.8, 0.8)
         end
-        if self.isCarrier then GameTooltip:AddLine(self.carrierText or "Carrying your flag", 1, 0.3, 0.3) end
+        if self.isCarrier then GameTooltip:AddLine(T(self.carrierText or T("Carrying your flag")), 1, 0.3, 0.3) end
         if not e.test then
             if self.live then
-                GameTooltip:AddLine("Health is live", 0.5, 1, 0.5)
+                GameTooltip:AddLine(T("Health is live"), 0.5, 1, 0.5)
             elseif e.seenAt and (GetTime() - e.seenAt) < STALE_FOR then
-                GameTooltip:AddLine("Last seen " .. math.floor(GetTime() - e.seenAt) .. " seconds ago", 0.8, 0.8, 0.5)
+                GameTooltip:AddLine(TF("Last seen %d seconds ago", math.floor(GetTime() - e.seenAt)), 0.8, 0.8, 0.5)
             end
         end
         if e.test then
-            GameTooltip:AddLine("Test player. In a battleground:", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine(T("Test player. In a battleground:"), 0.6, 0.6, 0.6)
         end
-        GameTooltip:AddLine("Left click: target", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Right click: target and focus", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Shift click: call them out as a healer", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Alt click: mark or unmark them as a healer, no chat message", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("Ctrl click: call them as a kill target", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("You can only target enemies the game can see.", 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(T("Left click: target"), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(T("Right click: target and focus"), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(T("Shift click: call them out as a healer"), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(T("Alt click: mark or unmark them as a healer, no chat message"), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(T("Ctrl click: call them as a kill target"), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine(T("You can only target enemies the game can see."), 0.6, 0.6, 0.6, true)
         GameTooltip:Show()
     end)
     b:HookScript("OnLeave", GameTooltip_Hide)
@@ -859,6 +860,29 @@ local allyTargetUnits = {}
 for i = 1, 40 do allyTargetUnits[#allyTargetUnits + 1] = "raid" .. i .. "target" end
 local partyTargetUnits = { "party1target", "party2target", "party3target", "party4target" }
 
+-- Health for one enemy by name, for the flag carrier bar on the main window.
+-- Returns health, max and whether it is live. The values may be secret:
+-- callers only hand them to a status bar, never read them.
+function addonNamespace.EnemyHealthFor(name)
+    local e = EntryForName(name)
+    if not e then return nil end
+    local unit = unitOf[e.name]
+    if not unit then
+        for i = 1, 5 do
+            if UnitEntry("arena" .. i) == e then unit = "arena" .. i break end
+        end
+    end
+    if unit then
+        local ok, hp, maxHP = pcall(function() return UnitHealth(unit), UnitHealthMax(unit) end)
+        if ok and (Secret(hp) or hp ~= nil) and (Secret(maxHP) or maxHP ~= nil) then
+            e.lastHP, e.lastMax, e.seenAt = hp, maxHP, GetTime()
+            return hp, maxHP, true
+        end
+    end
+    if e.seenAt and (GetTime() - e.seenAt) < STALE_FOR then return e.lastHP, e.lastMax, false end
+    return nil
+end
+
 local function ScanVisible()
     wipe(unitOf)
     for _, unit in ipairs(FIXED_UNITS) do
@@ -1008,6 +1032,43 @@ local function UpdateHealth(b, unit)
     b.health:SetAlpha(0)
 end
 
+-- Possible premade: five or more enemies from the same realm. WoW Forever
+-- realms don't mix, so the check is off there. It also needs at least three
+-- realms on the enemy team, so a scoreboard without realms never trips it.
+local premadeInfo = nil
+local function PremadeCheck(total)
+    premadeInfo = nil
+    local o = Opts()
+    if (o and o.enemyPanelPremade == false) or addonNamespace.S.IS_FOREVER or total < 8 then return nil end
+    local counts, realms = {}, 0
+    for full in pairs(roster) do
+        local realm = type(full) == "string" and full:match("%-(.+)$")
+        if realm and realm ~= "" then
+            if not counts[realm] then realms = realms + 1 end
+            counts[realm] = (counts[realm] or 0) + 1
+        end
+    end
+    if realms < 3 then return nil end
+    local bestRealm, bestCount = nil, 0
+    for realm, n in pairs(counts) do
+        if n > bestCount then bestRealm, bestCount = realm, n end
+    end
+    if bestCount >= 5 then
+        premadeInfo = { realm = bestRealm, count = bestCount }
+        return premadeInfo
+    end
+    return nil
+end
+
+panel:HookScript("OnEnter", function(self)
+    if not premadeInfo or (addonNamespace.S.TipsOff and addonNamespace.S.TipsOff()) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(T("Possible premade"), 1, 0.55, 0.1)
+    GameTooltip:AddLine(TF("%d enemies are from %s. They may be queued together.", premadeInfo.count, premadeInfo.realm), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+panel:HookScript("OnLeave", GameTooltip_Hide)
+
 local carriers = {}
 -- While you're dead the game stops giving out the carriers' units, so the
 -- carriers seen while you were alive are kept until you're back up
@@ -1024,16 +1085,18 @@ local function Refresh()
         if IsDead(e) then deadCount = deadCount + 1 end
     end
     local parts = {}
-    if healers > 0 then parts[#parts + 1] = "|cff33ff55" .. healers .. (healers == 1 and " healer" or " healers") .. "|r" end
-    if likely > 0 then parts[#parts + 1] = "|cffffd94d+" .. likely .. " likely|r" end
-    if deadCount > 0 then parts[#parts + 1] = "|cffaaaaaa" .. deadCount .. " dead|r" end
+    if healers > 0 then parts[#parts + 1] = "|cff33ff55" .. (healers == 1 and T("1 healer") or TF("%d healers", healers)) .. "|r" end
+    if likely > 0 then parts[#parts + 1] = "|cffffd94d" .. TF("+%d likely", likely) .. "|r" end
+    if deadCount > 0 then parts[#parts + 1] = "|cffaaaaaa" .. TF("%d dead", deadCount) .. "|r" end
+    local premade = (not testMode) and PremadeCheck(total) or nil
+    if premade then parts[#parts + 1] = "|cffff8c1a" .. T("Premade?") .. "|r" end
     local healerText = table.concat(parts, "  ")
     if testMode then
-        title:SetText("Enemy Team |cffffd100(Test)|r")
+        title:SetText(T("Enemy Team") .. " |cffffd100(" .. T("Test") .. ")|r")
         subtitle:SetText(healerText)
         carriers = testCarrier and { [testCarrier] = "flag" } or {}
     else
-        title:SetText("Enemy Team |cffaaaaaa(" .. total .. ")|r")
+        title:SetText(T("Enemy Team") .. " |cffaaaaaa(" .. total .. ")|r")
         subtitle:SetText(healerText)
         local okDead, meDead = pcall(UnitIsDeadOrGhost, "player")
         if okDead and meDead == true then
@@ -1072,7 +1135,7 @@ local function Refresh()
             end
             local carrying = carriers[e.name]
             b.isCarrier = carrying ~= nil
-            b.carrierText = (carrying == "flag") and "Carrying your flag" or "Carrying a flag or orb"
+            b.carrierText = (carrying == "flag") and T("Carrying your flag") or T("Carrying a flag or orb")
             b.isDead = (not b.isCarrier) and IsDead(e)
             b.classIcon:SetDesaturated(b.isDead)
             if b.isCarrier then
@@ -1157,7 +1220,7 @@ local function EndTest(silent)
     if not testMode then return end
     testMode = false
     ClearRoster()
-    if not silent then print(CHAT_TAG .. "Enemy Team test ended.") end
+    if not silent then print(CHAT_TAG .. T("Enemy Team test ended.")) end
     if IsInBattleground() then
         UpdateRoster()
     end
@@ -1168,7 +1231,7 @@ function EnemyPanel.IsTesting() return testMode end
 
 function EnemyPanel.Test()
     if InCombatLockdown() then
-        print(CHAT_TAG .. "The test can't start during combat.")
+        print(CHAT_TAG .. T("The test can't start during combat."))
         return
     end
     if testMode then
@@ -1176,7 +1239,7 @@ function EnemyPanel.Test()
         return
     end
     if IsInBattleground() then
-        print(CHAT_TAG .. "You're in a battleground, so the panel already shows the real enemy team.")
+        print(CHAT_TAG .. T("You're in a battleground, so the panel already shows the real enemy team."))
         return
     end
     testMode = true
@@ -1184,9 +1247,9 @@ function EnemyPanel.Test()
     ApplyVisibility()
     local o = Opts()
     if o and o.enemyPanelLocked then
-        print(CHAT_TAG .. "Enemy Team test started. The panel is locked, so unlock it in settings to move it.")
+        print(CHAT_TAG .. T("Enemy Team test started. The panel is locked, so unlock it in settings to move it."))
     else
-        print(CHAT_TAG .. "Enemy Team test started. Drag the panel where you want it, then click End Test.")
+        print(CHAT_TAG .. T("Enemy Team test started. Drag the panel where you want it, then click End Test."))
     end
 end
 
@@ -1204,13 +1267,13 @@ function EnemyPanel.Toggle()
     local o = Opts()
     if not o then return end
     if InCombatLockdown() then
-        print(CHAT_TAG .. "The Enemy Team panel can't be turned on or off during combat.")
+        print(CHAT_TAG .. T("The Enemy Team panel can't be turned on or off during combat."))
         return
     end
     o.enemyPanel = not o.enemyPanel
-    print(CHAT_TAG .. "Enemy Team panel " .. (o.enemyPanel and "ON" or "OFF") .. ".")
+    print(CHAT_TAG .. (o.enemyPanel and T("Enemy Team panel ON.") or T("Enemy Team panel OFF.")))
     if o.enemyPanel and not IsInBattleground() then
-        print(CHAT_TAG .. "It shows in battlegrounds once the scoreboard loads.")
+        print(CHAT_TAG .. T("It shows in battlegrounds once the scoreboard loads."))
     end
     ApplyVisibility()
 end

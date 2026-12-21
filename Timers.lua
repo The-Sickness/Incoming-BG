@@ -12,6 +12,7 @@
 -- Everything here is timing, map state and Blizzard's own score widgets.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local BGMap = S.BGMap
@@ -357,41 +358,40 @@ local function RezChip(now, parts)
     if o and o.showRezTimer == false then return end
     local own = ReadOwnRez(now)
     if own then
-        parts[#parts + 1] = C_REZ_DEAD .. "REZ IN " .. Clock(own) .. "|r"
+        parts[#parts + 1] = C_REZ_DEAD .. TF("REZ IN %s", Clock(own)) .. "|r"
         return
     end
     local left = NextWave(now)
     if not left then return end
-    local who = (rez.dead > 0) and (" " .. C_DIM .. "(" .. rez.dead .. " dead)|r") or ""
-    parts[#parts + 1] = C_REZ .. "Rez wave " .. Clock(left) .. "|r" .. who
+    local who = (rez.dead > 0) and (" " .. C_DIM .. "(" .. TF("%d dead", rez.dead) .. ")|r") or ""
+    parts[#parts + 1] = C_REZ .. TF("Rez wave %s", Clock(left)) .. "|r" .. who
 end
 
 local function FlagChips(parts)
     local ft = BGMap.FlagTimers and BGMap.FlagTimers() or {}
     if ft.respawn then
-        local what = "Flag back "
         if ft.respawn.left and ft.respawn.left > 0 then
-            parts[#parts + 1] = C_FLAG .. what .. Clock(ft.respawn.left) .. "|r"
+            parts[#parts + 1] = C_FLAG .. TF("Flag back %s", Clock(ft.respawn.left)) .. "|r"
         elseif ft.respawn.left and ft.respawn.left > -10 then
-            parts[#parts + 1] = C_FLAG .. what .. "any moment|r"
+            parts[#parts + 1] = C_FLAG .. TF("Flag back %s", T("any moment")) .. "|r"
         end
     end
     local a = ft.assault
     if a then
         local stackText
         if not a.known then
-            stackText = "Assault"
+            stackText = T("Assault")
         elseif a.stacks == 0 then
-            stackText = "Focused Assault"
+            stackText = T("Focused Assault")
         else
-            stackText = (a.brutal and "Brutal Assault " or "Focused Assault ") .. a.stacks
+            stackText = (a.brutal and T("Brutal Assault") or T("Focused Assault")) .. " " .. a.stacks
         end
         local color = (a.brutal or (a.nextBrutal and a.known)) and C_BRUTAL or C_ASSAULT
         local nextText = ""
         if a.nextIn then
-            nextText = (a.stacks == 0 and a.known) and (" in " .. Clock(a.nextIn)) or ("  +1 in " .. Clock(a.nextIn))
+            nextText = (a.stacks == 0 and a.known) and (" " .. TF("in %s", Clock(a.nextIn))) or ("  " .. TF("+1 in %s", Clock(a.nextIn)))
         else
-            nextText = " (max)"
+            nextText = " " .. T("(max)")
         end
         parts[#parts + 1] = color .. stackText .. "|r" .. C_DIM .. nextText .. "|r"
     end
@@ -402,22 +402,22 @@ local function SiegeChip(now, parts)
     local left = siege.readyAt - now
     local mine = MyTeam()
     local ours = mine and siege.team == mine
-    local label = ours and (C_GOOD .. "Our Siege Engine ") or (C_BAD .. "Enemy Siege Engine ")
-    parts[#parts + 1] = label .. ((left > 0) and Clock(left) or "ready") .. "|r"
+    local label = ours and (C_GOOD .. T("Our Siege Engine") .. " ") or (C_BAD .. T("Enemy Siege Engine") .. " ")
+    parts[#parts + 1] = label .. ((left > 0) and Clock(left) or T("ready")) .. "|r"
 end
 
 local function CartChip(now, parts)
     if not carts.backAt then return end
     local left = carts.backAt - now
-    parts[#parts + 1] = C_FLAG .. "Carts back " .. ((left > 0) and Clock(left) or "any moment") .. "|r"
+    parts[#parts + 1] = C_FLAG .. TF("Carts back %s", (left > 0) and Clock(left) or T("any moment")) .. "|r"
 end
 
 -- What Preview shows, so the line can be seen outside a match
 local function PreviewLine(now)
     local cycle = now % 30
-    return C_REZ .. "Rez wave " .. Clock(30 - cycle) .. "|r " .. C_DIM .. "(3 dead)|r"
-        .. "     " .. C_ASSAULT .. "Focused Assault 2|r" .. C_DIM .. "  +1 in " .. Clock(30 - cycle) .. "|r"
-        .. "     " .. C_BAD .. "Enemy Siege Engine " .. Clock(140 - cycle) .. "|r"
+    return C_REZ .. TF("Rez wave %s", Clock(30 - cycle)) .. "|r " .. C_DIM .. "(" .. TF("%d dead", 3) .. ")|r"
+        .. "     " .. C_ASSAULT .. T("Focused Assault") .. " 2|r" .. C_DIM .. "  " .. TF("+1 in %s", Clock(30 - cycle)) .. "|r"
+        .. "     " .. C_BAD .. T("Enemy Siege Engine") .. " " .. Clock(140 - cycle) .. "|r"
 end
 
 -- The text for the grid's timer line, or "" when nothing is running

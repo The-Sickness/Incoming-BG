@@ -2,6 +2,7 @@
 -- PvP stats window, match history, session tracking and the end of match summary.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local CHAT_TAG = S.CHAT_TAG
@@ -42,7 +43,7 @@ end
 
 -- Confirmation for the Match History page's Reset History button
 StaticPopupDialogs["INCOMINGBG_RESET_HISTORY"] = {
-    text = "Clear all match history for %s?\n\nThis can't be undone. Other characters and your other stats are not touched.",
+    text = T("Clear all match history for %s?\n\nThis can't be undone. Other characters and your other stats are not touched."),
     button1 = YES,
     button2 = NO,
     OnAccept = function(self, key)
@@ -51,7 +52,7 @@ StaticPopupDialogs["INCOMINGBG_RESET_HISTORY"] = {
         if key == GetCharacterKey() and addonNamespace.DB and addonNamespace.DB.char then
             addonNamespace.DB.char.lastSummary, addonNamespace.DB.char.pendingSummary = nil, nil
         end
-        print(CHAT_TAG .. "Match history cleared.")
+        print(CHAT_TAG .. T("Match history cleared."))
         RenderWindow()
     end,
     timeout = 0,
@@ -90,7 +91,7 @@ local function CollectCurrencyStats(s)
     local honor    = C_CurrencyInfo.GetCurrencyInfo(HONOR_CURRENCY_ID)
     s.conquestValue = conquest and conquest.quantity or "N/A"
     if conquest then
-        local cap = (conquest.maxQuantity and conquest.maxQuantity > 0) and conquest.maxQuantity or "No Cap"
+        local cap = (conquest.maxQuantity and conquest.maxQuantity > 0) and conquest.maxQuantity or T("No Cap")
         s.conquestCapValue = (conquest.totalEarned or 0) .. " / " .. cap
         s.conquestEarned = conquest.totalEarned or 0
         s.conquestMax    = (conquest.maxQuantity and conquest.maxQuantity > 0) and conquest.maxQuantity or 0
@@ -347,7 +348,7 @@ end)
 
 local sumTitle = summaryFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 sumTitle:SetPoint("TOP", summaryFrame, "TOP", 0, -10)
-sumTitle:SetText("Incoming BG  |  Match Summary")
+sumTitle:SetText(T("Incoming BG  |  Match Summary"))
 
 local sumClose = CreateFrame("Button", nil, summaryFrame, "UIPanelCloseButton")
 sumClose:SetSize(22, 22)
@@ -386,7 +387,7 @@ local shownSummary = nil   -- the summary table currently on screen
 local sumHistoryBtn = CreateFrame("Button", nil, summaryFrame, "UIPanelButtonTemplate")
 sumHistoryBtn:SetSize(110, 22)
 sumHistoryBtn:SetPoint("BOTTOMLEFT", summaryFrame, "BOTTOMLEFT", 14, 12)
-sumHistoryBtn:SetText("Full Match")
+sumHistoryBtn:SetText(T("Full Match"))
 sumHistoryBtn:SetScript("OnClick", function()
     summaryFrame:Hide()
     if Stats.OpenMatch then Stats.OpenMatch(shownSummary and shownSummary.time) end
@@ -419,56 +420,56 @@ end
 
 local function RenderSummary(sum)
     if sum.won == true then
-        sumResult:SetText("Victory")
+        sumResult:SetText(T("Victory"))
         sumResult:SetTextColor(0.2, 1, 0.33)
     elseif sum.won == false then
-        sumResult:SetText("Defeat")
+        sumResult:SetText(T("Defeat"))
         sumResult:SetTextColor(1, 0.3, 0.3)
     else
-        sumResult:SetText("Match Over")
+        sumResult:SetText(T("Match Over"))
         sumResult:SetTextColor(1, 0.82, 0)
     end
-    local kind = (sum.kind == "arena") and "Arena" or "Battleground"
+    local kind = (sum.kind == "arena") and T("Arena") or T("Battleground")
     sumMap:SetText(sum.map .. "  |cff888888(" .. kind .. ")|r")
 
     local rows = {}
     local function Add(label, value)
-        if value ~= nil and value ~= "" then rows[#rows + 1] = { label, value } end
+        if value ~= nil and value ~= "" then rows[#rows + 1] = { T(label), value } end
     end
 
-    Add("Match Length", sum.duration and FormatMatchTime(sum.duration) or nil)
+    Add(T("Match Length"), sum.duration and FormatMatchTime(sum.duration) or nil)
     if sum.honor and sum.honor > 0 then
-        Add("Honor Earned", "|cff40c0ff+" .. FormatBig(sum.honor) .. "|r")
+        Add(T("Honor Earned"), "|cff40c0ff+" .. FormatBig(sum.honor) .. "|r")
     end
     if Readable(sum.ratingChange) and sum.ratingChange ~= 0 then
         local color = sum.ratingChange > 0 and "|cff33ff55+" or "|cffff5555"
         local now = Readable(sum.rating) and (" (" .. sum.rating .. ")") or ""
-        Add("Rating", color .. sum.ratingChange .. "|r" .. now)
+        Add(T("Rating"), color .. sum.ratingChange .. "|r" .. now)
     end
-    Add("Killing Blows", FormatBig(sum.killingBlows))
-    Add("Honorable Kills", FormatBig(sum.honorableKills))
-    Add("Deaths", FormatBig(sum.deaths))
-    Add("Damage Done", FormatBig(sum.damageDone))
-    Add("Healing Done", FormatBig(sum.healingDone))
+    Add(T("Killing Blows"), FormatBig(sum.killingBlows))
+    Add(T("Honorable Kills"), FormatBig(sum.honorableKills))
+    Add(T("Deaths"), FormatBig(sum.deaths))
+    Add(T("Damage Done"), FormatBig(sum.damageDone))
+    Add(T("Healing Done"), FormatBig(sum.healingDone))
 
     if sum.mapWins or sum.mapLosses then
         local w, l = sum.mapWins or 0, sum.mapLosses or 0
         local games = w + l
         if games > 0 then
             local pct = math.floor(w / games * 100 + 0.5)
-            Add("Record Here", string.format("|cff33ff55%d W|r  |cffff5555%d L|r  (%d%%)", w, l, pct))
+            Add(T("Record Here"), string.format("|cff33ff55%d %s|r  |cffff5555%d %s|r  (%d%%)", w, T("W"), l, T("L"), pct))
         end
     end
     if sum.streak and sum.streak >= 2 then
-        Add("Streak", sum.streakWon and ("|cff33ff55" .. sum.streak .. " wins in a row|r")
-                                    or ("|cffff5555" .. sum.streak .. " losses in a row|r"))
+        Add(T("Streak"), sum.streakWon and ("|cff33ff55" .. TF("%d wins in a row", sum.streak) .. "|r")
+                                    or ("|cffff5555" .. TF("%d losses in a row", sum.streak) .. "|r"))
     end
     if sum.sessionWins or sum.sessionLosses then
-        local text = (sum.sessionWins or 0) .. " W / " .. (sum.sessionLosses or 0) .. " L"
+        local text = (sum.sessionWins or 0) .. " " .. T("W") .. " / " .. (sum.sessionLosses or 0) .. " " .. T("L")
         if sum.sessionHonor and sum.sessionHonor > 0 then
-            text = text .. ", |cff40c0ff+" .. FormatBig(sum.sessionHonor) .. " honor|r"
+            text = text .. ", |cff40c0ff" .. TF("+%s honor", FormatBig(sum.sessionHonor)) .. "|r"
         end
-        Add("This Session", text)
+        Add(T("This Session"), text)
     end
 
     local top = 92
@@ -502,7 +503,7 @@ summaryFrame:SetScript("OnUpdate", function(self, elapsed)
         self:Hide()
         return
     end
-    sumCountdown:SetText("Closes in " .. math.ceil(closeAt) .. "s")
+    sumCountdown:SetText(TF("Closes in %ds", math.ceil(closeAt)))
 end)
 
 local function ShowSummary(sum, ignoreFilters)
@@ -779,7 +780,7 @@ function Stats.ShowLastSummary()
     local store = CharStore()
     local last = store and (store.pendingSummary or store.lastSummary)
     if not last then
-        print(CHAT_TAG .. "No match summary yet. Finish a battleground or arena first.")
+        print(CHAT_TAG .. T("No match summary yet. Finish a battleground or arena first."))
         return
     end
     ShowSummary(last, true)
@@ -821,6 +822,14 @@ function Stats.OnMatchComplete(winner, duration)
         honor    = matchHonor,
         time     = time(),
     }
+    -- The spec you played, for the Trends page
+    do
+        local okS, specIndex = pcall(GetSpecialization)
+        if okS and type(specIndex) == "number" and not IsSecretValue(specIndex) then
+            local okI, _, specName = pcall(GetSpecializationInfo, specIndex)
+            if okI and type(specName) == "string" and not IsSecretValue(specName) and specName ~= "" then entry.spec = specName end
+        end
+    end
     table.insert(s.history, entry)
     while #s.history > MAX_HISTORY_ENTRIES do table.remove(s.history, 1) end
     lastMatchEntry    = entry
@@ -853,6 +862,7 @@ function Stats.OnMatchComplete(winner, duration)
         detail.map, detail.kind, detail.won = entry.map, entry.kind, won
         detail.duration = duration or detail.duration
         detail.honor, detail.time = entry.honor, entry.time
+        if not entry.spec and detail.mySpec then entry.spec = detail.mySpec end
         detail.winner = Readable(winner) and winner or nil
         s.matches = s.matches or {}
         table.insert(s.matches, detail)
@@ -889,7 +899,7 @@ Stats.FormatMatchTime      = FormatMatchTime
 Stats.ResetHistory         = function(key)
     local stats = key and addonNamespace.DB and addonNamespace.DB.global.characters[key]
     if not (stats and type(stats.history) == "table" and #stats.history > 0) then
-        print(CHAT_TAG .. "There's no match history to clear for this character.")
+        print(CHAT_TAG .. T("There's no match history to clear for this character."))
         return
     end
     local dialog = StaticPopup_Show("INCOMINGBG_RESET_HISTORY", key:match("^[^%-]+") or key)

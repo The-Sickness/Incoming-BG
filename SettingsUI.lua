@@ -17,6 +17,7 @@
 -- button on the Incoming-BG page in the game's own Settings.
 
 local addonName, addonNamespace = ...
+local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
 local APP_NAME = S.APP_NAME
@@ -134,11 +135,25 @@ end
 -- ========== Fonts ==========
 -- Cinzel for titles, page names and labels; the game's own font for the
 -- settings themselves. If Cinzel can't load, the game's fonts stand in.
+-- Cinzel has no Cyrillic, Korean or Chinese letters, so those clients use
+-- the game's own font at the same size instead.
+local NO_CINZEL = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
 local function MakeFont(name, file, size, fallback)
     local f = CreateFont(name)
-    local ok, result = pcall(f.SetFont, f, ADDON_PATH .. "Fonts\\" .. file, size, "")
-    if not ok or result == false then
+    local loc = GetLocale and GetLocale() or "enUS"
+    if NO_CINZEL[loc] then
         if fallback then f:SetFontObject(fallback) end
+        local path = STANDARD_TEXT_FONT
+        if fallback and fallback.GetFont then
+            local p = fallback:GetFont()
+            if p then path = p end
+        end
+        if path then pcall(f.SetFont, f, path, size, "") end
+    else
+        local ok, result = pcall(f.SetFont, f, ADDON_PATH .. "Fonts\\" .. file, size, "")
+        if not ok or result == false then
+            if fallback then f:SetFontObject(fallback) end
+        end
     end
     f:SetShadowColor(0, 0, 0, 0.9)
     f:SetShadowOffset(1, -1)
@@ -368,9 +383,9 @@ local function Confirm(text, onYes)
         f.text:SetPoint("TOPRIGHT", -18, -18)
         f.text:SetJustifyH("CENTER")
         f.text:SetWordWrap(true)
-        f.yes = AccentButton(f, "Yes", 120, 28)
+        f.yes = AccentButton(f, T("Yes"), 120, 28)
         f.yes:SetPoint("BOTTOM", -66, 16)
-        f.no = AccentButton(f, "No", 120, 28)
+        f.no = AccentButton(f, T("No"), 120, 28)
         f.no:SetPoint("BOTTOM", 66, 16)
         f.no:SetScript("OnClick", function() f:Hide() end)
         f:Hide()
@@ -395,7 +410,7 @@ local function ConfirmText(node, ...)
         r = ok and v or nil
     end
     if r == true then
-        return node.opt.confirmText or ((StripCodes(Text(node, "name") or "")) .. "\n\nAre you sure?")
+        return node.opt.confirmText or ((StripCodes(Text(node, "name") or "")) .. T("\n\nAre you sure?"))
     end
     if type(r) == "string" and r ~= "" then return r end
     return nil
@@ -421,7 +436,7 @@ local function Commit(node, ...)
         local set = Inherited(node, "set")
         if set then
             local ok, err = pcall(Resolve, node, set, unpack(args, 1, n))
-            if not ok then print(CHAT_TAG .. "That setting hit an error: " .. tostring(err)) end
+            if not ok then print(CHAT_TAG .. T("That setting hit an error: ") .. tostring(err)) end
         end
         AfterChange()
     end
@@ -434,7 +449,7 @@ local function Run(node)
         local func = Inherited(node, "func")
         if func then
             local ok, err = pcall(Resolve, node, func)
-            if not ok then print(CHAT_TAG .. "That button hit an error: " .. tostring(err)) end
+            if not ok then print(CHAT_TAG .. T("That button hit an error: ") .. tostring(err)) end
         end
         AfterChange()
     end
@@ -548,7 +563,9 @@ do
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     local ok, v = pcall(get, addonName, "Version")
     local version = (ok and v) and ("   |cff9d978bv" .. v .. "|r") or ""
-    subText:SetText("S E T T I N G S" .. version)
+    -- Spaced out letters, one UTF-8 character at a time so any language works
+    local word = (T("SETTINGS"):gsub("([%z\1-\127\194-\244][\128-\191]*)", "%1 "):gsub(" $", ""))
+    subText:SetText(word .. version)
 end
 
 local closeButton = CreateFrame("Button", nil, header, "BackdropTemplate")
@@ -569,18 +586,18 @@ closeButton:SetScript("OnLeave", function(s) s:SetBackdropColor(0, 0, 0, 0.65) e
 
 -- Each preview button runs the same setting as its page, by path
 local PREVIEWS = {
-    { label = "Tactical Grid", stop = "End Grid", path = { "gridSettings", "preview" },
+    { label = T("Tactical Grid"), stop = T("End Grid"), path = { "gridSettings", "preview" },
       on = function() return S.BaseGrid and S.BaseGrid.IsPreview and S.BaseGrid.IsPreview() end,
-      tip = "Shows the grid for the map picked on the Tactical Grid page. Nothing is sent." },
-    { label = "Battleground Map", stop = "End Map", path = { "mapSettings", "mapPreview" },
+      tip = T("Shows the grid for the map picked on the Tactical Grid page. Nothing is sent.") },
+    { label = T("Battleground Map"), stop = T("End Map"), path = { "mapSettings", "mapPreview" },
       on = function() return S.BGMap and S.BGMap.IsPreview and S.BGMap.IsPreview() end,
-      tip = "A pretend match on the battleground picked on the Battleground Map page: bases, flags or carts. Nothing is sent." },
-    { label = "Enemy Team", stop = "End Enemy Test", path = { "enemySettings", "enemyPanelTest" },
+      tip = T("A pretend match on the battleground picked on the Battleground Map page: bases, flags or carts. Nothing is sent.") },
+    { label = T("Enemy Team"), stop = T("End Enemy Test"), path = { "enemySettings", "enemyPanelTest" },
       on = function() return addonNamespace.EnemyPanel and addonNamespace.EnemyPanel.IsTesting and addonNamespace.EnemyPanel.IsTesting() end,
-      tip = "Fills the Enemy Team panel with a test team, including a flag carrier." },
-    { label = "PvP Stats", stop = "Close PvP Stats", path = { "summarySettings", "openStats" },
+      tip = T("Fills the Enemy Team panel with a test team, including a flag carrier.") },
+    { label = T("PvP Stats"), stop = T("Close PvP Stats"), path = { "summarySettings", "openStats" },
       on = function() return S.Stats and S.Stats.frame and S.Stats.frame:IsShown() end,
-      tip = "Opens the PvP Stats window with your real stats: overview, the full scoreboard of your matches, history and records." },
+      tip = T("Opens the PvP Stats window with your real stats: overview, the full scoreboard of your matches, history and records.") },
 }
 
 -- ========== Nodes ==========
@@ -1476,7 +1493,7 @@ end
 local noResults = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 noResults:SetPoint("TOP", 0, -40)
 noResults:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-noResults:SetText("No settings match that search.")
+noResults:SetText(T("No settings match that search."))
 noResults:Hide()
 
 local sideButtons = {}
@@ -1489,7 +1506,7 @@ local function Render()
     canvas:SetWidth(width + PAD * 2)
     local nodes
     if current.search then
-        pageTitle:SetText("Search: " .. current.search)
+        pageTitle:SetText(T("Search: ") .. current.search)
         nodes = SearchList(current.search)
         if #nodes == 0 then noResults:Show() end
     else
@@ -1554,7 +1571,7 @@ Theme(searchIcon, "vertex", "trim", 1)
 local searchHint = searchBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 searchHint:SetPoint("LEFT", 26, 0)
 searchHint:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-searchHint:SetText("Search settings")
+searchHint:SetText(T("Search settings"))
 searchBox:SetScript("OnTextChanged", function(self)
     local text = strtrim(self:GetText() or "")
     searchHint:SetShown(text == "" and not self:HasFocus())
@@ -1774,8 +1791,8 @@ function UI.RegisterLauncher()
     text:SetWidth(330)
     text:SetJustifyH("LEFT")
     text:SetWordWrap(true)
-    text:SetText("Incoming-BG has its own settings window, with every option, a search box and quick previews of the Tactical Grid, the Battleground Map and the Enemy Team panel.\n\nYou can also open it any time with /inc config or a right click on the minimap button.")
-    local open = AccentButton(panel, "Open Incoming-BG Settings", 250, 30)
+    text:SetText(T("Incoming-BG has its own settings window, with every option, a search box and quick previews of the Tactical Grid, the Battleground Map and the Enemy Team panel.\n\nYou can also open it any time with /inc config or a right click on the minimap button."))
+    local open = AccentButton(panel, T("Open Incoming-BG Settings"), 250, 30)
     open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -20)
     open:SetScript("OnClick", function()
         if SettingsPanel and SettingsPanel:IsShown() then
@@ -1834,16 +1851,16 @@ ApplyTheme()
 
     local STEPS = {
         {
-            title = "Welcome to Incoming-BG",
-            text = "Battleground calls, a live map, objective timers and the enemy team, all in one addon.\n\nThree quick choices and you're ready to queue. Every choice can be changed later in the settings.",
+            title = T("Welcome to Incoming-BG"),
+            text = T("Battleground calls, a live map, objective timers and the enemy team, all in one addon.\n\nThree quick choices and you're ready to queue. Every choice can be changed later in the settings."),
         },
         {
-            title = "How do you want to call?",
-            text = "Pick how the call buttons show up in a battleground.",
+            title = T("How do you want to call?"),
+            text = T("Pick how the call buttons show up in a battleground."),
             choices = {
-                { value = "classic", label = "Main Window", desc = "Quick calls for where you stand, plus timers and flag info. Works on every map." },
-                { value = "grid",    label = "Tactical Grid", desc = "A button for every spot on the map, on the maps that have one. The main window everywhere else." },
-                { value = "both",    label = "Both", desc = "The grid and the main window side by side, so you keep the timers next to the grid." },
+                { value = "classic", label = T("Main Window"), desc = T("Quick calls for where you stand, plus timers and flag info. Works on every map.") },
+                { value = "grid",    label = T("Tactical Grid"), desc = T("A button for every spot on the map, on the maps that have one. The main window everywhere else.") },
+                { value = "both",    label = T("Both"), desc = T("The grid and the main window side by side, so you keep the timers next to the grid.") },
             },
             get = function() local o = Opts() return o and o.windowStyle or "classic" end,
             set = function(v)
@@ -1855,7 +1872,7 @@ ApplyTheme()
                 if g and g.ApplyStyle and not InCombatLockdown() then pcall(g.ApplyStyle) end
             end,
             preview = {
-                label = "Preview Grid", stop = "End Preview",
+                label = T("Preview Grid"), stop = T("End Preview"),
                 on = function() local g = Grid() return g and g.IsPreview and g.IsPreview() end,
                 run = function()
                     local g = Grid()
@@ -1866,11 +1883,11 @@ ApplyTheme()
             },
         },
         {
-            title = "Enemy Team panel",
-            text = "A compact list of the enemy team in battlegrounds: class colors and specs, healers on top, live health when the game shares it, and every flag and orb carrier marked.",
+            title = T("Enemy Team panel"),
+            text = T("A compact list of the enemy team in battlegrounds: class colors and specs, healers on top, live health when the game shares it, and every flag and orb carrier marked."),
             choices = {
-                { value = true,  label = "Show It", desc = "The panel shows in every battleground. Drag it where you like with the preview." },
-                { value = false, label = "No Thanks", desc = "Leave it off. Turn it on any time under Enemy Team." },
+                { value = true,  label = T("Show It"), desc = T("The panel shows in every battleground. Drag it where you like with the preview.") },
+                { value = false, label = T("No Thanks"), desc = T("Leave it off. Turn it on any time under Enemy Team.") },
             },
             get = function() local o = Opts() return (o and o.enemyPanel) and true or false end,
             set = function(v)
@@ -1881,7 +1898,7 @@ ApplyTheme()
                 if e and e.Apply then pcall(e.Apply) end
             end,
             preview = {
-                label = "Preview Panel", stop = "End Preview",
+                label = T("Preview Panel"), stop = T("End Preview"),
                 on = function() local e = Enemy() return e and e.IsTesting and e.IsTesting() end,
                 run = function()
                     local e = Enemy()
@@ -1892,11 +1909,11 @@ ApplyTheme()
             },
         },
         {
-            title = "Mark your healers",
-            text = "Puts a mark over your own team's healers in battlegrounds, so you always know who to peel for. Friendly nameplates are turned on while marking and put back after.",
+            title = T("Mark your healers"),
+            text = T("Puts a mark over your own team's healers in battlegrounds, so you always know who to peel for. Friendly nameplates are turned on while marking and put back after."),
             choices = {
-                { value = true,  label = "Mark Them", desc = "Turns on by itself every time you enter a battleground." },
-                { value = false, label = "No Thanks", desc = "Leave it off. The Mark Healers button still works whenever you want it." },
+                { value = true,  label = T("Mark Them"), desc = T("Turns on by itself every time you enter a battleground.") },
+                { value = false, label = T("No Thanks"), desc = T("Leave it off. The Mark Healers button still works whenever you want it.") },
             },
             get = function() local o = Opts() return (o and o.autoMarkHealers) and true or false end,
             set = function(v)
@@ -1905,8 +1922,8 @@ ApplyTheme()
             end,
         },
         {
-            title = "You're all set",
-            text = "Incoming-BG shows up on its own when you enter a battleground.\n\nType /inc config any time for every other setting, from fonts and colors to your call messages. Type /inc setup to run this again.",
+            title = T("You're all set"),
+            text = T("Incoming-BG shows up on its own when you enter a battleground.\n\nType /inc config any time for every other setting, from fonts and colors to your call messages. Type /inc setup to run this again."),
             last = true,
         },
     }
@@ -2006,11 +2023,11 @@ ApplyTheme()
     end
 
     local previewButton = AccentButton(f, "", 170, 28)
-    local backButton = AccentButton(f, "Back", 110, 30)
+    local backButton = AccentButton(f, T("Back"), 110, 30)
     backButton:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -138, 18)
-    local nextButton = AccentButton(f, "Next", 110, 30)
+    local nextButton = AccentButton(f, T("Next"), 110, 30)
     nextButton:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -18, 18)
-    local settingsButton = AccentButton(f, "Open Settings", 150, 30)
+    local settingsButton = AccentButton(f, T("Open Settings"), 150, 30)
     settingsButton:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -138, 18)
 
     local skipButton = CreateFrame("Button", nil, f)
@@ -2018,7 +2035,7 @@ ApplyTheme()
     skipButton:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 21)
     skipButton.t = skipButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     skipButton.t:SetPoint("LEFT")
-    skipButton.t:SetText("Skip, I'll set it up myself")
+    skipButton.t:SetText(T("Skip, I'll set it up myself"))
     skipButton.t:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
     skipButton:SetScript("OnEnter", function(self) self.t:SetTextColor(TEXT[1], TEXT[2], TEXT[3]) end)
     skipButton:SetScript("OnLeave", function(self) self.t:SetTextColor(MUTED[1], MUTED[2], MUTED[3]) end)
@@ -2096,10 +2113,10 @@ ApplyTheme()
         local middle = stepIndex > 1 and not step.last
         skipButton:SetShown(stepIndex == 1)
         dots:SetShown(middle)
-        if middle then dots:SetText("STEP " .. (stepIndex - 1) .. " OF " .. (#STEPS - 2)) end
+        if middle then dots:SetText(TF("STEP %d OF %d", stepIndex - 1, #STEPS - 2)) end
         backButton:SetShown(middle)
         settingsButton:SetShown(step.last == true)
-        nextButton.t:SetText(stepIndex == 1 and "Get Started" or (step.last and "Finish" or "Next"))
+        nextButton.t:SetText(stepIndex == 1 and T("Get Started") or (step.last and T("Finish") or T("Next")))
         nextButton:SetWidth(stepIndex == 1 and 140 or 110)
     end
 
@@ -2107,7 +2124,7 @@ ApplyTheme()
         local step = STEPS[stepIndex]
         if not step.preview then return end
         if InCombatLockdown() then
-            print(CHAT_TAG .. "Previews can't open during combat.")
+            print(CHAT_TAG .. T("Previews can't open during combat."))
             return
         end
         pcall(step.preview.run)
@@ -2144,7 +2161,7 @@ ApplyTheme()
 
     function Setup.Show()
         if InCombatLockdown() then
-            print(CHAT_TAG .. "Setup can't open during combat.")
+            print(CHAT_TAG .. T("Setup can't open during combat."))
             return
         end
         local g = Global()

@@ -25,6 +25,9 @@
 --    show live health for the whole team at once.
 
 local addonName, addonNamespace = ...
+
+-- The add-on's own tooltip instead of the game's shared one (Gamepad.lua)
+local GameTooltip, GameTooltip_Hide = addonNamespace.Tooltip, addonNamespace.TooltipHide
 local UnitName = addonNamespace.S.UnitName   -- full names on WoW Forever
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S

@@ -1,6 +1,9 @@
 -- Incoming BG: Tactical Grid
 -- Split out of IncCallout.lua. Shares that file's pieces through addonNamespace.Core.
 local addonName, addonNamespace = ...
+
+-- The add-on's own tooltip instead of the game's shared one (Gamepad.lua)
+local GameTooltip, GameTooltip_Hide = addonNamespace.Tooltip, addonNamespace.TooltipHide
 local T, TF = addonNamespace.T, addonNamespace.TF -- translations
 local Core = addonNamespace.Core
 local AttachLabel = Core.AttachLabel

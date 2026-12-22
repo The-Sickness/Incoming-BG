@@ -17,6 +17,9 @@
 -- button on the Incoming-BG page in the game's own Settings.
 
 local addonName, addonNamespace = ...
+
+-- The add-on's own tooltip instead of the game's shared one (Gamepad.lua)
+local GameTooltip, GameTooltip_Hide = addonNamespace.Tooltip, addonNamespace.TooltipHide
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
@@ -370,7 +373,11 @@ local function AfterChange()
     if Update then Update() end
 end
 
-local function Confirm(text, onYes)
+-- A question with two buttons. Used in place of Blizzard's StaticPopup, which
+-- the gamepad interface tracks and add-ons can leave in a broken state.
+-- opts (all optional): yes and no are the button labels, onNo runs on the
+-- second button.
+local function Confirm(text, onYes, opts)
     if not confirmFrame then
         local f = CreateFrame("Frame", "IncCalloutSettingsConfirm", UIParent, "BackdropTemplate")
         f:SetSize(400, 140)
@@ -384,22 +391,31 @@ local function Confirm(text, onYes)
         f.text:SetJustifyH("CENTER")
         f.text:SetWordWrap(true)
         f.yes = AccentButton(f, T("Yes"), 120, 28)
-        f.yes:SetPoint("BOTTOM", -66, 16)
+        f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 16)
         f.no = AccentButton(f, T("No"), 120, 28)
-        f.no:SetPoint("BOTTOM", 66, 16)
-        f.no:SetScript("OnClick", function() f:Hide() end)
+        f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 16)
         f:Hide()
         tinsert(UISpecialFrames, "IncCalloutSettingsConfirm")
         confirmFrame = f
     end
     confirmFrame.text:SetText(text)
     confirmFrame:SetHeight(math.max(120, confirmFrame.text:GetStringHeight() + 80))
+    confirmFrame.yes.t:SetText(opts and opts.yes or T("Yes"))
+    confirmFrame.no.t:SetText(opts and opts.no or T("No"))
+    for _, b in ipairs({ confirmFrame.yes, confirmFrame.no }) do
+        b:SetWidth(math.max(120, math.min(170, b.t:GetStringWidth() + 24)))
+    end
     confirmFrame.yes:SetScript("OnClick", function()
         confirmFrame:Hide()
-        onYes()
+        if onYes then onYes() end
+    end)
+    confirmFrame.no:SetScript("OnClick", function()
+        confirmFrame:Hide()
+        if opts and opts.onNo then opts.onNo() end
     end)
     confirmFrame:Show()
 end
+addonNamespace.Confirm = Confirm
 
 local function ConfirmText(node, ...)
     local c = Inherited(node, "confirm")
@@ -1795,6 +1811,11 @@ function UI.RegisterLauncher()
     local open = AccentButton(panel, T("Open Incoming-BG Settings"), 250, 30)
     open:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -20)
     open:SetScript("OnClick", function()
+        -- Closing a Blizzard panel from an add-on can upset the gamepad interface
+        if addonNamespace.Gamepad.Active() then
+            UI.Open()
+            return
+        end
         if SettingsPanel and SettingsPanel:IsShown() then
             if HideUIPanel then HideUIPanel(SettingsPanel) else SettingsPanel:Hide() end
         elseif InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() then

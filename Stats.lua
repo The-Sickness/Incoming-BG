@@ -42,25 +42,16 @@ local function FormatMatchTime(seconds)
     return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
 end
 
--- Confirmation for the Match History page's Reset History button
-StaticPopupDialogs["INCOMINGBG_RESET_HISTORY"] = {
-    text = T("Clear all match history for %s?\n\nThis can't be undone. Other characters and your other stats are not touched."),
-    button1 = YES,
-    button2 = NO,
-    OnAccept = function(self, key)
-        local stats = key and addonNamespace.DB and addonNamespace.DB.global.characters[key]
-        if stats then stats.history, stats.matches = {}, {} end
-        if key == GetCharacterKey() and addonNamespace.DB and addonNamespace.DB.char then
-            addonNamespace.DB.char.lastSummary, addonNamespace.DB.char.pendingSummary = nil, nil
-        end
-        print(CHAT_TAG .. T("Match history cleared."))
-        RenderWindow()
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    preferredIndex = 3,
-}
+-- What the Match History page's Reset History button does once confirmed
+local function ClearHistory(key)
+    local stats = key and addonNamespace.DB and addonNamespace.DB.global.characters[key]
+    if stats then stats.history, stats.matches = {}, {} end
+    if key == GetCharacterKey() and addonNamespace.DB and addonNamespace.DB.char then
+        addonNamespace.DB.char.lastSummary, addonNamespace.DB.char.pendingSummary = nil, nil
+    end
+    print(CHAT_TAG .. T("Match history cleared."))
+    RenderWindow()
+end
 
 -- Stats collection
 
@@ -912,8 +903,9 @@ Stats.ResetHistory         = function(key)
         print(CHAT_TAG .. T("There's no match history to clear for this character."))
         return
     end
-    local dialog = StaticPopup_Show("INCOMINGBG_RESET_HISTORY", key:match("^[^%-]+") or key)
-    if dialog then dialog.data = key end
+    addonNamespace.Confirm(
+        TF("Clear all match history for %s?\n\nThis can't be undone. Other characters and your other stats are not touched.", key:match("^[^%-]+") or key),
+        function() ClearHistory(key) end)
 end
 Stats.RebuildCharacterList = RebuildCharacterList
 Stats.Migrate              = MigrateOldStats

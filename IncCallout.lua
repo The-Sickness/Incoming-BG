@@ -4,6 +4,9 @@
 
 local addonName, addonNamespace = ...
 
+-- The add-on's own tooltip instead of the game's shared one (Gamepad.lua)
+local GameTooltip, GameTooltip_Hide = addonNamespace.Tooltip, addonNamespace.TooltipHide
+
 -- Saved profile table (AceDB profile). Kept local so it never collides with
 -- another addon's globals. The other files read it as addonNamespace.IncDB.
 local IncDB
@@ -228,6 +231,7 @@ local defaults = {
         pickerSide       = "auto",
         bgMap            = { enabled = true, width = 320, alpha = 1, locked = false, showBases = true, showHealers = true, showCalls = true, clickMarks = true, showFlags = true, showBaseNames = true, showWinTimer = true, showObjectives = true },
         enemySpecLabels  = true,
+        gamepadCompat    = true,   -- works around problems with the game's gamepad interface (Gamepad.lua)
         minimap          = { hide = false, minimapPos = 45 },
 
         -- Window behavior

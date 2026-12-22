@@ -775,19 +775,12 @@ do
     end
     Updates.Announce = Announce
 
-    StaticPopupDialogs["INCOMINGBG_UPDATE_OUT"] = {
-        text = T("A newer Incoming-BG is out: %s\nYou have %s.\n\nUpdate it through the CurseForge app, then restart the game."),
-        button1 = OKAY or "OK",
-        button2 = T("Stop Reminders"),
-        OnAccept = function() end,
-        OnCancel = function(_, _, reason)
-            if reason == "clicked" and addonNamespace.IncDB then
-                addonNamespace.IncDB.updateNotice = false
-                print(S.CHAT_TAG .. T("Update reminders are off. Turn them back on under Help in the settings."))
-            end
-        end,
-        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-    }
+    local function StopReminders()
+        if addonNamespace.IncDB then
+            addonNamespace.IncDB.updateNotice = false
+            print(S.CHAT_TAG .. T("Update reminders are off. Turn them back on under Help in the settings."))
+        end
+    end
 
     -- Shows the notice when the moment is right: out of combat, not in a match
     local function TryShow()
@@ -799,7 +792,9 @@ do
         local mine = MyVersion()
         if not (mine and Newer(pending, mine)) then pending = nil return end
         g.updateSeen = pending
-        StaticPopup_Show("INCOMINGBG_UPDATE_OUT", pending, mine)
+        addonNamespace.Confirm(
+            TF("A newer Incoming-BG is out: %s\nYou have %s.\n\nUpdate it through the CurseForge app, then restart the game.", pending, mine),
+            nil, { yes = OKAY or "OK", no = T("Stop Reminders"), onNo = StopReminders })
         print(S.CHAT_TAG .. TF("A newer Incoming-BG is out (%s). You have %s.", pending, mine))
         pending = nil
     end

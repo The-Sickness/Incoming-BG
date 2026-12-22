@@ -2,6 +2,9 @@
 -- Window button scripts, minimap button and the settings panel.
 
 local addonName, addonNamespace = ...
+
+-- The add-on's own tooltip instead of the game's shared one (Gamepad.lua)
+local GameTooltip, GameTooltip_Hide = addonNamespace.Tooltip, addonNamespace.TooltipHide
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
@@ -86,7 +89,8 @@ local function OpenSettings()
         if ok and opened then return end
     end
     local id = ResolveSettingsCategoryID()
-    if id ~= nil and Settings and Settings.OpenToCategory then
+    -- The gamepad interface tracks Blizzard's own panels, so leave them closed there
+    if id ~= nil and not addonNamespace.Gamepad.Active() and Settings and Settings.OpenToCategory then
         if pcall(Settings.OpenToCategory, id) then return end
     end
     AceConfigDialog:Open(APP_NAME)
@@ -1325,6 +1329,15 @@ local options = {
                     desc = "Other players running a newer Incoming-BG let your copy know, in battlegrounds, groups and your guild. You then get one popup for that version, never in combat or during a match.",
                     get = function() return addonNamespace.IncDB.updateNotice ~= false end,
                     set = function(_, v) addonNamespace.IncDB.updateNotice = v end,
+                },
+                gamepadCompat = {
+                    type = "toggle", name = "Gamepad Compatibility", order = 7, width = "full",
+                    desc = "Turns off the tooltip the game's gamepad interface shows by itself for each new buff or debuff. With add-ons it can cause errors that break your buff display. Your buffs still show as usual. The game's own setting comes back when you log out or turn this off.",
+                    get = function() return addonNamespace.IncDB.gamepadCompat ~= false end,
+                    set = function(_, v)
+                        addonNamespace.IncDB.gamepadCompat = v
+                        addonNamespace.Gamepad.Apply()   -- waits for the end of combat if needed
+                    end,
                 },
                 commands = {
                     type = "description", order = 10, fontSize = "medium",

@@ -587,8 +587,8 @@ closeButton:SetScript("OnLeave", function(s) s:SetBackdropColor(0, 0, 0, 0.65) e
 -- Each preview button runs the same setting as its page, by path
 local PREVIEWS = {
     { label = T("Tactical Grid"), stop = T("End Grid"), path = { "gridSettings", "preview" },
-      on = function() return S.BaseGrid and S.BaseGrid.IsPreview and S.BaseGrid.IsPreview() end,
-      tip = T("Shows the grid for the map picked on the Tactical Grid page. Nothing is sent.") },
+      on = function() return S.BaseGrid and S.BaseGrid.IsOpen and S.BaseGrid.IsOpen() end,
+      tip = T("In a battleground: opens the grid of that map, ready to send calls. Anywhere else: shows a preview of the map picked on the Tactical Grid page, and nothing is sent.") },
     { label = T("Battleground Map"), stop = T("End Map"), path = { "mapSettings", "mapPreview" },
       on = function() return S.BGMap and S.BGMap.IsPreview and S.BGMap.IsPreview() end,
       tip = T("A pretend match on the battleground picked on the Battleground Map page: bases, flags or carts. Nothing is sent.") },

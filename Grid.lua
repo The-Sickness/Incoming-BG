@@ -665,6 +665,7 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
 
     -- Close X, secure so it works in combat. Closed stays closed for the match.
     local closedThisMatch = false
+    local openedThisMatch = false   -- opened by hand while the Window Style is the main window alone
     local preview = nil   -- map name being previewed outside a match, or nil
     local close = CreateFrame("Button", nil, grid, "SecureHandlerClickTemplate")
     close:SetSize(18, 18)
@@ -1127,7 +1128,7 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
         local layout
         if preview then
             layout = LAYOUTS[preview]
-        elseif addonNamespace.IncDB.windowStyle ~= "classic" and IsInBattleground() and not closedThisMatch then
+        elseif (addonNamespace.IncDB.windowStyle ~= "classic" or openedThisMatch) and IsInBattleground() and not closedThisMatch then
             layout = CurrentLayout()
         end
         if not layout then
@@ -1233,6 +1234,16 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
             if RebuildMacros then RebuildMacros() end
             return
         end
+        -- In a match this opens (or closes) the real grid of the map you're on
+        if not preview and IsInBattleground() and CurrentLayout() then
+            local open = not grid:IsShown()
+            openedThisMatch, closedThisMatch = open, not open
+            RebuildMacros()
+            if open and addonNamespace.IncDB.windowStyle == "classic" then
+                print(CHAT_TAG .. T("The Tactical Grid is open for this match. To have it every match, pick a Window Style with the grid on the Tactical Grid page (/inc config)."))
+            end
+            return
+        end
         -- Only this game's maps; anything else (a choice saved on the other
         -- game) falls back to the first one
         local known = false
@@ -1242,6 +1253,8 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
         BaseGrid.Refresh()
     end
     function BaseGrid.IsPreview() return preview ~= nil end
+    -- Open from a button in the settings: a preview, or the real grid in a match
+    function BaseGrid.IsOpen() return preview ~= nil or (IsInBattleground() and grid:IsShown()) or false end
     function BaseGrid.PreviewName() return preview end
 
     -- /incgrid: prints what the grid has on this map
@@ -1494,6 +1507,7 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
             return
         end
         closedThisMatch = false
+        openedThisMatch = false
         preview = nil
         lastSent = nil
         wipe(assaultSeen)

@@ -658,7 +658,7 @@ local options = {
                 },
                 preview = {
                     type = "execute", order = 5,
-                    name = function() return (S.BaseGrid and S.BaseGrid.IsPreview()) and "End Preview" or "Preview" end,
+                    name = function() return (S.BaseGrid and S.BaseGrid.IsOpen()) and "End Grid" or "Preview" end,
                     desc = "Shows the chosen map's grid so you can see it and place it before you queue. Nothing is sent: the line at the bottom of the grid shows what each button would say.",
                     func = function()
                         if not S.BaseGrid then return end

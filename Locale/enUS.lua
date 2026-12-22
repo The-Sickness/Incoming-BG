@@ -694,7 +694,8 @@ L["Shows how long each carrier has held the flag. After a capture, a faded flag 
 L["Shows moving objectives on the map, like the mine carts in Silvershard Mines and Deephaul Ravine and the siege vehicles in Isle of Conquest, using the game's own icons. Who controls them shows in the icon, and with a blue or red ring when the game says which team."] = true
 L["Shows the battleground flags on the map. A flag that leaves its base is being carried (or was dropped): green FC is your team carrying the enemy flag, red EFC is the enemy carrying yours. A single objective like the Eye of the Storm flag or the Deephaul Ravine crystal shows OURS in green or ENEMY in red for whoever has it, or TAKEN in gold when the game does not say which team."] = true
 L["Shows the chosen map's grid so you can see it and place it before you queue. Nothing is sent: the line at the bottom of the grid shows what each button would say."] = true
-L["Shows the grid for the map picked on the Tactical Grid page. Nothing is sent."] = true
+L["In a battleground: opens the grid of that map, ready to send calls. Anywhere else: shows a preview of the map picked on the Tactical Grid page, and nothing is sent."] = true
+L["The Tactical Grid is open for this match. To have it every match, pick a Window Style with the grid on the Tactical Grid page (/inc config)."] = true
 L["Shows the Mark, Remove and Clear All buttons under the map for marking where enemies are. Teammates with Incoming-BG see your markers on their map."] = true
 L["Shows the panel with a pretend enemy team so you can see what it looks like and drag it where you want it. Works anywhere outside a battleground, even with the panel turned off. Type /incenemy test to do the same."] = true
 L["Shows the summary from your last match again."] = true

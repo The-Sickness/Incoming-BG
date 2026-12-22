@@ -45,7 +45,17 @@ do
     local english = (loc == "enUS" or loc == "enGB")
     local exact, folded
 
+    -- Accents off, because the game doesn't always write them: the Stables
+    -- are "Ecuries" on the French map but "\195\137curies" in the library
+    local PLAIN = {
+        ["\195\128"] = "a", ["\195\130"] = "a", ["\195\135"] = "c", ["\195\136"] = "e", ["\195\137"] = "e",
+        ["\195\138"] = "e", ["\195\142"] = "i", ["\195\148"] = "o",
+        ["\195\160"] = "a", ["\195\162"] = "a", ["\195\167"] = "c", ["\195\168"] = "e", ["\195\169"] = "e",
+        ["\195\170"] = "e", ["\195\174"] = "i", ["\195\180"] = "o",
+    }
+
     local function Fold(text)
+        text = text:gsub("\195[\128-\191]", PLAIN)
         text = string.lower(text)
         text = text:gsub("\226\128\153", "'"):gsub("\226\128\152", "'"):gsub("`", "'")
         text = text:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
@@ -100,6 +110,7 @@ do
         [529] = "Arathi Basin", [2107] = "Arathi Basin", [1681] = "Arathi Blizzard",
         [566] = "Eye of the Storm", [968] = "Eye of the Storm", [628] = "Isle of Conquest",
         [761] = "Battle for Gilneas", [726] = "Twin Peaks", [2197] = "Korrak's Revenge",
+        [2997] = "Darkspear Islands",
     }
 
     -- The current battleground's English name, used to pick grid layouts

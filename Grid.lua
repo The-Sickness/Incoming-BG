@@ -1352,6 +1352,8 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
             local T = addonNamespace.Timers
             if T and T.CaptureBar then pcall(T.CaptureBar, states) end
         end
+        -- The map names bases in the game's language, the layouts in English
+        for _, st in ipairs(states) do st.english = addonNamespace.S.EnglishPlace(st.name) end
         local now = GetTime()
         local alertText, alertLeft, flipAlertT
         for r = 1, MAX_ROWS do
@@ -1361,11 +1363,11 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
                 -- Exact name first, so "Dun Baldar" doesn't grab "Dun Baldar North Bunker"
                 local want = row.spot.name:lower()
                 for _, candidate in ipairs(states) do
-                    if type(candidate.name) == "string" and candidate.name:lower() == want then st = candidate break end
+                    if type(candidate.english) == "string" and candidate.english:lower() == want then st = candidate break end
                 end
                 if not st then
                     for _, candidate in ipairs(states) do
-                        if SameBase(candidate.name, row.spot.name) then st = candidate break end
+                        if SameBase(candidate.english, row.spot.name) then st = candidate break end
                     end
                 end
             end

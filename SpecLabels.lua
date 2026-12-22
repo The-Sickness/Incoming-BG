@@ -2,6 +2,7 @@
 -- Enemy spec labels on nameplates.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName   -- full names on WoW Forever
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 

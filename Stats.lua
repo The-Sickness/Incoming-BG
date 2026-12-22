@@ -2,6 +2,7 @@
 -- PvP stats window, match history, session tracking and the end of match summary.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName   -- full names on WoW Forever
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
@@ -161,7 +162,7 @@ local function SavePvPStats()
     local key = GetCharacterKey()
     if not key then return false end
 
-    if not pvpUILoaded then
+    if not pvpUILoaded and not S.IS_FOREVER then   -- WoW Forever has no such window
         local _, loaded = C_AddOns.IsAddOnLoaded("Blizzard_PVPUI")
         if not loaded then C_AddOns.LoadAddOn("Blizzard_PVPUI") end
         pvpUILoaded = true
@@ -176,10 +177,11 @@ local function SavePvPStats()
         s.class = class
         local cc = RAID_CLASS_COLORS[class]
         s.classColor = { r = cc and cc.r or 1, g = cc and cc.g or 1, b = cc and cc.b or 1 }
-        CollectCurrencyStats(s)
-        CollectBGStats(s)
-        CollectRatedStats(s)
-        CollectMiscStats(s)
+        -- One at a time: WoW Forever may lack some of these, and the rest still counts
+        for _, collect in ipairs({ CollectCurrencyStats, CollectBGStats, CollectRatedStats, CollectMiscStats }) do
+            local okPart, errPart = pcall(collect, s)
+            if not okPart and not S.IS_FOREVER then error(errPart, 0) end
+        end
         s.level = UnitLevel("player")
         s.faction = UnitFactionGroup("player")
         local okSpec, specIndex = pcall(GetSpecialization)
@@ -735,7 +737,13 @@ function Stats.OnScoreUpdate()
     if not (lastMatchEntry and matchCompleteTime and IsInPvP()) then return end
     if GetTime() - matchCompleteTime > HONOR_GRACE then return end
     local store = CharStore()
-    if store and store.pendingSummary then CaptureScoreboard(store.pendingSummary) end
+    if store and store.pendingSummary then
+        CaptureScoreboard(store.pendingSummary)
+        if (store.pendingSummary.honor or 0) > (lastMatchEntry.honor or 0) then
+            lastMatchEntry.honor = store.pendingSummary.honor
+            if lastMatchDetail then lastMatchDetail.honor = lastMatchEntry.honor end
+        end
+    end
     -- Damage and healing often unlock once the match is over
     if lastMatchDetail then
         local ok, fresh = pcall(ReadMatch)
@@ -853,6 +861,8 @@ function Stats.OnMatchComplete(winner, duration)
         sessionWins = session.wins, sessionLosses = session.losses, sessionHonor = session.honor,
     }
     CaptureScoreboard(summary)
+    -- When no honor currency came in, the scoreboard's honor is the only count
+    if (summary.honor or 0) > (entry.honor or 0) then entry.honor = summary.honor end
     pcall(RequestBattlefieldScoreData)
 
     -- The full scoreboard for the PvP Stats window, last 50 matches

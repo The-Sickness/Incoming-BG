@@ -118,6 +118,23 @@ end
 -- everything else this addon loads on is Retail.
 addonNamespace.S.IS_FOREVER = (WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT) and true or false
 
+-- WoW Forever has no realms: UnitName gives a first name and a surname there,
+-- and everything else (scoreboard, chat) uses "First Surname". This gives that
+-- full name; on Retail it is the plain UnitName.
+do
+    local RawUnitName = UnitName
+    function addonNamespace.S.UnitName(unit)
+        local name, second = RawUnitName(unit)
+        if issecretvalue and (issecretvalue(name) or issecretvalue(second)) then return name, second end
+        if type(name) == "string" and type(second) == "string" and second ~= ""
+            and RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
+            return name .. " " .. second
+        end
+        return name, second
+    end
+end
+local UnitName = addonNamespace.S.UnitName
+
 -- Forward declarations, filled in further down the file
 local RebuildMacros
 local BGMap = {}
@@ -612,13 +629,16 @@ local function GetShareChatCmd()
     return "/say"
 end
 
+-- The key a character's stats are saved under. WoW Forever has no realm name,
+-- so a fixed word stands in for it there.
 local function GetCharacterKey()
     local name = UnitName("player")
     local realm = GetNormalizedRealmName and GetNormalizedRealmName()
     if not realm or realm == "" then
         realm = (GetRealmName() or ""):gsub("%s+", "")
     end
-    if not name or realm == "" then return nil end
+    if not name then return nil end
+    if realm == "" then realm = "Forever" end
     return name .. "-" .. realm
 end
 

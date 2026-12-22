@@ -2,6 +2,7 @@
 -- Battleground map window: map art, team dots, bases, flags, objectives, team calls, markers and base alerts.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName   -- full names on WoW Forever
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
@@ -1267,7 +1268,11 @@ local timerScoreText = S.timerScoreText
             local short = ok and ShortName(n)
             if short then
                 local okC, _, token = pcall(UnitClass, unit)
-                names[short] = (okC and type(token) == "string" and not IsSecret(token)) and token or false
+                local class = (okC and type(token) == "string" and not IsSecret(token)) and token or false
+                names[short] = class
+                -- WoW Forever: the message may only give the first name
+                local first = short:match("^(%S+)%s")
+                if first and names[first] == nil then names[first] = class end
             end
         end
         Add("player")

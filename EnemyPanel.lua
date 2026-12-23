@@ -8,7 +8,7 @@
 --  * The list comes from the scoreboard. Roles and specs are secret once the
 --    match is active, so they're read during the prep time before the gates
 --    open (and at the end of a match) and remembered. Each enemy's role is
---    also saved, so players you meet again are known even if they join late.
+--    saved as a dated hint. Only this match can confirm a healer.
 --  * Specs and health are never read. They're handed straight to the text and
 --    the health bar, which the game allows.
 --  * Likely healers are guessed from scoreboard healing done when the game
@@ -132,10 +132,61 @@ local function RememberRole(name, role)
     end
 end
 
-local function RememberedRole(name)
+-- History is advisory only. Reading a hint never renews its lifetime.
+local ROLE_TTL = 24 * 60 * 60
+local function HistoricalHealer(name)
     local h = History()
     local entry = h and h[name]
-    return entry and entry.role or nil
+    if type(entry) ~= "table" or type(entry.t) ~= "number" then return nil end
+    local age = time() - entry.t
+    if age < 0 or age >= ROLE_TTL then
+        h[name] = nil
+        return nil
+    end
+    if entry.role == "HEALER" then return entry.t + ROLE_TTL end
+end
+
+-- Keep historical hints out of e.role, sorting, healer totals and nameplates.
+local function HealerSource(e)
+    if e.role == "HEALER" then return "live" end
+    if e.roleLive or e.dismissed then return nil end
+    if e.manualHealer then return "manual" end
+    if e.likelyHealer then return "likely" end
+    if e.historyUntil and time() < e.historyUntil then return "history" end
+end
+
+local colors = {
+    live = {0.2, 1, 0.3}, manual = {0.3, 0.65, 1},
+    history = {1, 0.48, 0.1}, likely = {1, 0.85, 0.3},
+}
+local function TintHealer(tex, source)
+    local c = colors[source]
+    tex:SetVertexColor(c[1], c[2], c[3], 1)
+end
+
+local function ApplyRole(e, role)
+    local before, oldRole = HealerSource(e), e.role
+    if role then
+        e.role, e.roleLive = role, true
+        e.manualHealer, e.likelyHealer, e.historyUntil, e.dismissed = nil, nil, nil, nil
+        RememberRole(e.name, role)
+    elseif not e.roleLive and not e.manualHealer and not e.dismissed then
+        e.historyUntil = HistoricalHealer(e.name)
+    end
+    return oldRole ~= e.role or before ~= HealerSource(e)
+end
+
+local function TagHealer(e, alt)
+    if e.roleLive then return false end
+    if alt and HealerSource(e) then
+        e.dismissed, e.manualHealer, e.likelyHealer, e.historyUntil = true, nil, nil, nil
+        local h = History()
+        if h then h[e.name] = nil end
+    else
+        e.manualHealer, e.dismissed, e.likelyHealer, e.historyUntil = true, nil, nil, nil
+        RememberRole(e.name, "HEALER")
+    end
+    return true
 end
 
 -- Reads the enemy side of the scoreboard. Fields are read one by one, never
@@ -248,7 +299,7 @@ local function RebuildIndex()
 end
 
 local function IsHealerish(e)
-    return e.role == "HEALER" or e.likelyHealer == true
+    return e.role == "HEALER" or e.manualHealer == true or e.likelyHealer == true
 end
 
 local function SortRoster()
@@ -276,7 +327,8 @@ function EnemyPanel.GuessHealers()
     local changed = false
     for _, e in pairs(roster) do
         local likely = e.test and e.likelyHealer or false
-        if on and not e.test and not e.roleLive and e.role ~= "HEALER" and e.heal and e.dmg and top > 0 then
+        if on and not e.test and not e.roleLive and not e.manualHealer
+            and not e.dismissed and e.heal and e.dmg and top > 0 then
             if e.likelyHealer then
                 likely = e.heal >= e.dmg
             else
@@ -324,14 +376,7 @@ local function UpdateRoster()
             e.deaths = f.deaths
         end
         e.heal, e.dmg = f.heal, f.dmg
-        local role = f.role
-        if role then
-            e.roleLive = true
-            RememberRole(f.name, role)
-        else
-            role = e.role or RememberedRole(f.name)
-        end
-        if e.role ~= role then e.role = role; changed = true end
+        if ApplyRole(e, f.role) then changed = true end
     end
     if unreadable == 0 then
         for name in pairs(roster) do
@@ -457,36 +502,24 @@ stopTest:Hide()
 
 local rows = {}
 
-local HEALER_ATLAS = "roleicon-tiny-healer"
+local ENEMY_MARK_ICON = "Interface\\AddOns\\IncCallout\\res\\Heal.png"
 local TANK_ATLAS   = "roleicon-tiny-tank"
 
--- Role icons come only from roles the addon could read: before the match,
--- at the end of a match, or remembered from an earlier match. During a match
--- roles and specs are secret, and Midnight doesn't let an addon turn a secret
--- spec into an icon (tested in 12.1.5: joining it into a file path is blocked).
-local function SetRoleIcon(tex, role, likely)
-    if likely and role ~= "HEALER" then
-        -- A guess from healing done: the healer icon, tinted gold and see through
-        role = "HEALER"
-    else
-        likely = false
-    end
-    if role ~= "HEALER" and role ~= "TANK" then
-        tex:SetAlpha(0)
-        return
-    end
-    tex:SetVertexColor(1, 1, 1, 1)
-    local okA = pcall(tex.SetAtlas, tex, role == "HEALER" and HEALER_ATLAS or TANK_ATLAS)
-    if not okA then
-        -- Fallback: a colored dot
-        tex:SetTexture("Interface\\Buttons\\WHITE8x8")
-        if role == "HEALER" then tex:SetVertexColor(0.2, 1, 0.3, 1) else tex:SetVertexColor(0.4, 0.6, 1, 1) end
-    end
-    if likely then
-        tex:SetVertexColor(1, 0.85, 0.3, 1)
-        tex:SetAlpha(0.8)
-    else
+-- Reuse the addon healer artwork so its tint matches the nameplate.
+local function SetRoleIcon(tex, e)
+    local source = HealerSource(e)
+    if source then
+        tex:SetTexture(ENEMY_MARK_ICON)
+        TintHealer(tex, source)
+        tex:SetAlpha(source == "history" and 0.75 or 1)
+    elseif e.role == "TANK" then
+        tex:SetVertexColor(1, 1, 1, 1)
+        if not pcall(tex.SetAtlas, tex, TANK_ATLAS) then
+            tex:SetColorTexture(0.4, 0.6, 1, 1)
+        end
         tex:SetAlpha(1)
+    else
+        tex:SetAlpha(0)
     end
 end
 
@@ -575,9 +608,14 @@ local function CreateRow(i)
         if not e then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(e.short, 1, 1, 1)
-        if e.role == "HEALER" then
+        local source = HealerSource(e)
+        if source == "live" then
             GameTooltip:AddLine(T("Healer"), 0.2, 1, 0.3)
-        elseif e.likelyHealer then
+        elseif source == "manual" then
+            GameTooltip:AddLine(T("Manually marked healer"), 0.3, 0.65, 1)
+        elseif source == "history" then
+            GameTooltip:AddLine(T("Past healer mark. Current role unknown."), 1, 0.48, 0.1, true)
+        elseif source == "likely" then
             GameTooltip:AddLine(T("Likely healer: heals far more than they damage"), 1, 0.85, 0.3, true)
         elseif e.role == "TANK" then
             GameTooltip:AddLine(T("Tank"), 0.4, 0.6, 1)
@@ -601,7 +639,9 @@ local function CreateRow(i)
         GameTooltip:AddLine(T("Left click: target"), 0.8, 0.8, 0.8)
         GameTooltip:AddLine(T("Right click: target and focus"), 0.8, 0.8, 0.8)
         GameTooltip:AddLine(T("Shift click: call them out as a healer"), 0.8, 0.8, 0.8)
-        GameTooltip:AddLine(T("Alt click: mark or unmark them as a healer, no chat message"), 0.8, 0.8, 0.8)
+        if not e.roleLive then
+            GameTooltip:AddLine(T("Alt click: mark or unmark them as a healer, no chat message"), 0.8, 0.8, 0.8)
+        end
         GameTooltip:AddLine(T("Ctrl click: call them as a kill target"), 0.8, 0.8, 0.8)
         GameTooltip:AddLine(T("You can only target enemies the game can see."), 0.6, 0.6, 0.6, true)
         GameTooltip:Show()
@@ -621,18 +661,7 @@ local function CreateRow(i)
         local o = Opts()
         if not e or e.test then return end
         if not alt and o and o.enemyPanelTagHealer == false then return end
-        if alt and e.role == "HEALER" then
-            -- Alt click on a marked healer takes the mark off, to fix a mistake
-            e.role = nil
-            e.likelyHealer = nil
-            local h = History()
-            if h then h[e.name] = nil end
-            rosterDirty = true
-            if EnemyPanel.Refresh then EnemyPanel.Refresh() end
-            if EnemyPanel.RefreshPlateMarks then EnemyPanel.RefreshPlateMarks() end
-        elseif e.role ~= "HEALER" then
-            e.role = "HEALER"
-            RememberRole(e.name, "HEALER")
+        if TagHealer(e, alt) then
             rosterDirty = true
             if EnemyPanel.Refresh then EnemyPanel.Refresh() end
             if EnemyPanel.RefreshPlateMarks then EnemyPanel.RefreshPlateMarks() end
@@ -920,11 +949,10 @@ end
 
 -- ========== Enemy healer nameplate marks ==========
 -- Puts a healer icon over the nameplate of every enemy the panel knows is a
--- healer: read in prep time, remembered, tagged with Shift click, or guessed
+-- healer: confirmed this match, tagged with Shift click, or guessed
 -- from healing done (gold). The spec itself is never needed: the plate is
 -- matched to the roster by name, which the game shares for nameplates.
 
-local ENEMY_MARK_ICON = "Interface\\AddOns\\IncCallout\\res\\Heal.png"
 local enemyMarks = {}   -- nameplate UnitFrame -> texture
 
 local function PlateMarksOn()
@@ -938,7 +966,7 @@ local function UpdateEnemyPlateMark(unit)
     if not uf then return end   -- forbidden or gone: nothing an addon can touch
     local tex = enemyMarks[uf]
     local e = PlateMarksOn() and UnitEntry(unit) or nil
-    local show = e and (e.role == "HEALER" or e.likelyHealer == true)
+    local show = e and IsHealerish(e)
     if not show then
         if tex then tex:Hide() end
         return
@@ -950,11 +978,7 @@ local function UpdateEnemyPlateMark(unit)
         tex:SetTexture(ENEMY_MARK_ICON)
         enemyMarks[uf] = tex
     end
-    if e.role == "HEALER" then
-        tex:SetVertexColor(1, 0.25, 0.25, 1)   -- known enemy healer: red
-    else
-        tex:SetVertexColor(1, 0.85, 0.3, 1)    -- likely healer: gold
-    end
+    TintHealer(tex, HealerSource(e))
     tex:Show()
 end
 
@@ -1078,15 +1102,17 @@ local aliveCarriers = {}
 -- text, textures, colors and alpha change.
 local function Refresh()
     if not panel:IsShown() then return end
-    local healers, likely, deadCount, total = 0, 0, 0, 0
+    local healers, likely, manual, deadCount, total = 0, 0, 0, 0, 0
     for _, e in pairs(roster) do
         total = total + 1
         if e.role == "HEALER" then healers = healers + 1 elseif e.likelyHealer then likely = likely + 1 end
+        if e.manualHealer then manual = manual + 1 end
         if IsDead(e) then deadCount = deadCount + 1 end
     end
     local parts = {}
     if healers > 0 then parts[#parts + 1] = "|cff33ff55" .. (healers == 1 and T("1 healer") or TF("%d healers", healers)) .. "|r" end
     if likely > 0 then parts[#parts + 1] = "|cffffd94d" .. TF("+%d likely", likely) .. "|r" end
+    if manual > 0 then parts[#parts + 1] = "|cff4da6ff" .. TF("+%d marked", manual) .. "|r" end
     if deadCount > 0 then parts[#parts + 1] = "|cffaaaaaa" .. TF("%d dead", deadCount) .. "|r" end
     local premade = (not testMode) and PremadeCheck(total) or nil
     if premade then parts[#parts + 1] = "|cffff8c1a" .. T("Premade?") .. "|r" end
@@ -1122,9 +1148,7 @@ local function Refresh()
             -- readable over it. The class icon shows the class at a glance.
             b.name:SetTextColor(1, 1, 1, 1)
             b.health:SetStatusBarColor(r, g, bl, 1)
-            -- Test mode shows no role icons: in a real match, icons only show
-            -- for players whose role was remembered from an earlier match
-            SetRoleIcon(b.role, (not e.test) and e.role or nil, e.likelyHealer)
+            SetRoleIcon(b.role, e)
             if showSpec and Has(e.spec) then
                 -- Near white so it reads clearly over the class colored health bar
                 b.spec:SetTextColor(0.92, 0.92, 0.92, 1)

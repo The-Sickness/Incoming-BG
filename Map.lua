@@ -1954,11 +1954,11 @@ local timerScoreText = S.timerScoreText
         return atlas
     end
 
-    -- Who holds a base: "Alliance" or "Horde", and whether it is only being
-    -- assaulted. Read from the icon Blizzard picks for the base: its atlas name
-    -- when it has one, otherwise its spot on the classic POI icon sheet, where
-    -- every base has five icons in a row: neutral, Alliance assaulting,
-    -- Alliance holds, Horde assaulting, Horde holds.
+    -- The shared POI sheet has a different order for the Deepwind icons.
+    -- Each group starts with Alliance held, Horde held, neutral, then
+    -- Alliance assault and Horde assault. Decode these before learned
+    -- neutral values or the classic five-icon rule. Names may be localized.
+
     local function BaseOwner(info)
         local atlas = FullAtlas(info)
         if type(atlas) == "string" and not IsSecret(atlas) and atlas ~= "" then
@@ -1980,6 +1980,13 @@ local timerScoreText = S.timerScoreText
         end
         local index = info.textureIndex
         if type(index) == "number" and not IsSecret(index) and index >= 6 then
+            if index >= 205 and index <= 219 then
+                -- Market 205-209, Ruins 210-214, Shrine 215-219.
+                local state = (index - 205) % 5
+                if state == 2 then return nil, false end
+                local alliance = state == 0 or state == 3
+                return alliance and "Alliance" or "Horde", state >= 3
+            end
             local step = (index - 1) % 5
             do
                 local mapKey = currentMapID or GetMapID()
@@ -2113,7 +2120,9 @@ local timerScoreText = S.timerScoreText
     function BGMap.ScanAlerts()
         if not (addonNamespace.IncDB and addonNamespace.IncDB.baseAlerts) or not IsInBattleground() then return end
         BuildIndex()
-        local myFaction = UnitFactionGroup("player")
+        -- Use the same battleground side as the Tactical Grid.
+        local core = addonNamespace.Core
+        local myFaction = core and core.MyTeamName and core.MyTeamName() or UnitFactionGroup("player")
         if myFaction ~= "Alliance" and myFaction ~= "Horde" then return end
         local now = GetTime()
         for _, base in ipairs(bases) do

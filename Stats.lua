@@ -534,10 +534,8 @@ local function CaptureScoreboard(sum)
         local v = info[f]
         if Readable(v) then sum[f] = v end
     end
-    -- The scoreboard's honor is a backup in case the currency events were missed
-    if Readable(info.honorGained) and info.honorGained > (sum.honor or 0) then
-        sum.honor = info.honorGained
-    end
+    -- A snapshot may already include rewards still in the event queue.
+    if Readable(info.honorGained) then return info.honorGained end
 end
 
 -- ========== Full scoreboard ==========
@@ -700,6 +698,23 @@ local function MergeMatch(saved, fresh)
 end
 
 local lastMatchDetail = nil
+-- Keep the two cumulative observations separate. Never add a currency
+-- delta to the scoreboard total. The summary can outlive the loading screen.
+local finishedSummary, eventHonor, boardHonor = nil, 0, 0
+
+local function SyncHonor(snapshot)
+    if not finishedSummary or not lastMatchEntry then return end
+    if Readable(snapshot) then boardHonor = math.max(boardHonor, snapshot) end
+    local total = math.max(eventHonor, boardHonor)
+    lastMatchEntry.honor = total
+    if lastMatchDetail then lastMatchDetail.honor = total end
+    finishedSummary.honor = total
+    -- Session totals measure currency actually received this login.
+    finishedSummary.sessionHonor = session.honor
+    if shownSummary == finishedSummary and summaryFrame:IsShown() then
+        RenderSummary(finishedSummary)
+    end
+end
 
 -- ========== Events from the rest of the file ==========
 
@@ -716,15 +731,9 @@ function Stats.OnCurrencyChanged(currencyType, quantity, quantityChange)
 
     local afterMatch = lastMatchEntry and matchCompleteTime and (GetTime() - matchCompleteTime) < HONOR_GRACE
     if afterMatch then
-        lastMatchEntry.honor = (lastMatchEntry.honor or 0) + quantityChange
-        if lastMatchDetail then lastMatchDetail.honor = lastMatchEntry.honor end
-        local store = CharStore()
-        local pending = store and (store.pendingSummary or store.lastSummary)
-        if pending then
-            pending.honor = (pending.honor or 0) + quantityChange
-            pending.sessionHonor = session.honor
-        end
-        if summaryFrame:IsShown() and shownSummary then RenderSummary(shownSummary) end
+        eventHonor = eventHonor + quantityChange
+        SyncHonor()
+        RenderWindow()
     elseif IsInPvP() then
         matchHonor = matchHonor + quantityChange
     end
@@ -733,9 +742,8 @@ end
 -- Scoreboard numbers settle a moment after the match ends
 function Stats.OnScoreUpdate()
     if not (lastMatchEntry and matchCompleteTime and IsInPvP()) then return end
-    if GetTime() - matchCompleteTime > HONOR_GRACE then return end
-    local store = CharStore()
-    if store and store.pendingSummary then CaptureScoreboard(store.pendingSummary) end
+    if GetTime() - matchCompleteTime >= HONOR_GRACE then return end
+    if finishedSummary then SyncHonor(CaptureScoreboard(finishedSummary)) end
     -- Damage and healing often unlock once the match is over
     if lastMatchDetail then
         local ok, fresh = pcall(ReadMatch)
@@ -750,6 +758,7 @@ function Stats.OnEnteringWorld()
         -- A new match: start fresh and close any summary still on screen
         matchHonor = 0
         lastMatchEntry, matchCompleteTime, lastMatchDetail = nil, nil, nil
+        finishedSummary, eventHonor, boardHonor = nil, 0, 0
         summaryFrame:Hide()
         return
     end
@@ -832,7 +841,8 @@ function Stats.OnMatchComplete(winner, duration)
     end
     table.insert(s.history, entry)
     while #s.history > MAX_HISTORY_ENTRIES do table.remove(s.history, 1) end
-    lastMatchEntry    = entry
+    lastMatchEntry, lastMatchDetail = entry, nil
+    eventHonor, boardHonor = matchHonor, 0
     matchCompleteTime = GetTime()
     matchHonor        = 0
 
@@ -852,8 +862,8 @@ function Stats.OnMatchComplete(winner, duration)
         streak = streak, streakWon = streakWon,
         sessionWins = session.wins, sessionLosses = session.losses, sessionHonor = session.honor,
     }
-    CaptureScoreboard(summary)
-    pcall(RequestBattlefieldScoreData)
+    finishedSummary = summary
+    SyncHonor(CaptureScoreboard(summary))
 
     -- The full scoreboard for the PvP Stats window, last 50 matches
     local okM, detail = pcall(ReadMatch)
@@ -875,7 +885,8 @@ function Stats.OnMatchComplete(winner, duration)
         store.pendingSummary = summary
         store.lastSummary    = summary
     end
-
+    -- Publish all three records before requesting another scoreboard event.
+    pcall(RequestBattlefieldScoreData)
     RenderWindow()
 end
 

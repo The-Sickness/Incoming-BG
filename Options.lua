@@ -342,6 +342,20 @@ local function ResetProfile()
     end
 end
 
+-- Use the same profile value and increments as the grid's -/+ buttons.
+-- PLAYER_REGEN_ENABLED rebuilds the grid from this value after combat.
+local function SetGridScale(_, value)
+    local db = addonNamespace.IncDB
+    if not db then return end
+    local scale = math.max(0.6, math.min(1.5, math.floor(value * 10 + 0.5) / 10))
+    db.gridScale = scale
+    -- Only change the frame scale. Rebuilding secure buttons on every
+    -- slider tick would also interrupt the current preview.
+    if not InCombatLockdown() and _G.IncCalloutBaseGrid then
+        _G.IncCalloutBaseGrid:SetScale(scale)
+    end
+end
+
 -- Buttons page: a checkbox for every call button
 local function ApplyButtonChange()
     ApplyAllAppearance()
@@ -578,6 +592,18 @@ local options = {
                             or "Arathi Basin, Eye of the Storm, Battle for Gilneas, Darkspear Islands, Isle of Conquest, Warsong Gulch, Twin Peaks and Alterac Valley, plus maps like Deepwind Gorge"
                         return "|cffffd100Main window:|r quick calls where you're standing, keybinds, timers and flag info. Works on every map.\n|cffffd100Tactical Grid:|r a button for every spot on the map, on the maps that have one: " .. maps .. ". On every other map you get the main window.\n"
                     end,
+                },
+                gridScale = {
+                    type = "range", name = "Tactical Grid Size", order = 1.2, width = "full",
+                    desc = "Resize the entire grid, including text and buttons. Use Preview to see changes outside a match. Changes made in combat apply when combat ends.",
+                    min = 0.6, max = 1.5, step = 0.1, isPercent = true,
+                    get = function() return addonNamespace.IncDB.gridScale or 1 end,
+                    set = SetGridScale,
+                },
+                resetGridScale = {
+                    type = "execute", name = "Reset Grid Size", order = 1.3,
+                    desc = "Restore the default grid size and keep the saved position.",
+                    func = function() SetGridScale(nil, 1) end,
                 },
                 premadeMode = {
                     type = "toggle", name = "Pre-made Mode", order = 1.5, width = "full",

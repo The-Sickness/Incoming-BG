@@ -364,14 +364,24 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     }
 
     -- Short names for live map points on maps without a written layout
+    -- Never cut a UTF-8 character in half when abbreviating localized rows.
     local function ShortName(base)
-        local initials = ""
+        local chars, count = {}, 0
         for word in base:gmatch("%S+") do
             local lw = word:lower()
-            if lw ~= "the" and lw ~= "of" then initials = initials .. word:sub(1, 1) end
+            if lw ~= "the" and lw ~= "of" then
+                count = count + 1
+                chars[count] = word:match("^.[\128-\191]*")
+            end
         end
-        if #initials >= 2 then return initials:upper() end
-        return base:sub(1, 5):upper()
+        if count >= 2 then return table.concat(chars):upper() end
+        local i = 0
+        for ch in base:gmatch(".[\128-\191]*") do
+            i = i + 1
+            chars[i] = ch
+            if i == 5 then break end
+        end
+        return table.concat(chars):upper()
     end
 
     -- Message templates: {n} is the count, {base} the spot. A custom
@@ -664,7 +674,17 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     timerText:SetWordWrap(false)
 
     -- Close X, secure so it works in combat. Closed stays closed for the match.
-    local closedThisMatch = false
+    -- A manual override lasts only for this match. Never edit windowStyle.
+    local closedThisMatch, openedThisMatch, restoreMain = false, false, false
+    local retryID = 0
+    local function CloseLiveGrid()
+        openedThisMatch, closedThisMatch = false, true
+        retryID = retryID + 1
+        local db = addonNamespace.IncDB
+        if db and db.windowStyle == "grid" and IsInBattleground() then
+            if InCombatLockdown() then restoreMain = true else IncCallout:Show() end
+        end
+    end
     local preview = nil   -- map name being previewed outside a match, or nil
     local close = CreateFrame("Button", nil, grid, "SecureHandlerClickTemplate")
     close:SetSize(18, 18)
@@ -681,7 +701,7 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
         if preview then
             preview = nil
         else
-            closedThisMatch = true
+            CloseLiveGrid()
         end
     end)
     close:SetScript("OnEnter", function(self)
@@ -982,6 +1002,7 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
                 local label = spot.label or spot.short or ShortName(spot.name)
                 local name = short and (spot.short or spot.name) or spot.name
                 row.spot, row.rowY, row.showCaptures = spot, y, showCaptures
+                row.matchKey = addonNamespace.S.BaseKey(spot.name)
                 row.labelText = label
                 row.label:ClearAllPoints()
                 row.label:SetPoint("TOPLEFT", grid, "TOPLEFT", PAD, y - 4)
@@ -1125,15 +1146,23 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     function BaseGrid.Refresh(cmd)
         if InCombatLockdown() or not addonNamespace.IncDB then return end
         local layout
-        if preview then
+        if IsInBattleground() then
+            if preview then preview = nil; grid:Hide() end
+            if restoreMain then restoreMain = false; IncCallout:Show() end
+            if (addonNamespace.IncDB.windowStyle ~= "classic" or openedThisMatch) and not closedThisMatch then
+                layout = CurrentLayout()
+            end
+        elseif preview then
             layout = LAYOUTS[preview]
-        elseif addonNamespace.IncDB.windowStyle ~= "classic" and IsInBattleground() and not closedThisMatch then
-            layout = CurrentLayout()
         end
         if not layout then
+            if grid:IsShown() and IsInBattleground() and addonNamespace.IncDB.windowStyle == "grid" then
+                IncCallout:Show()
+            end
             grid:Hide()
             return
         end
+        retryID = retryID + 1
         local wasShown = grid:IsShown()
         grid.layout = layout
         Build(cmd or GetInstanceChatCmd(), layout)
@@ -1172,6 +1201,8 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     -- Puts the windows in line with the Window Style setting right away,
     -- rather than waiting for the next match. Out of combat only.
     function BaseGrid.ApplyStyle()
+        openedThisMatch, closedThisMatch, restoreMain = false, false, false
+        retryID = retryID + 1
         if InCombatLockdown() or not addonNamespace.IncDB then return false end
         if RebuildMacros then RebuildMacros() end
         local style = addonNamespace.IncDB.windowStyle
@@ -1223,6 +1254,10 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     -- Shows a map's grid outside a match so you can see and place it.
     -- Buttons send nothing; the bottom line shows what they would send.
     function BaseGrid.TogglePreview(mapName)
+        if IsInBattleground() then
+            print(CHAT_TAG .. T("Previews are only available outside battlegrounds."))
+            return
+        end
         if InCombatLockdown() then
             print(CHAT_TAG .. T("The Tactical Grid preview can't open in combat."))
             return
@@ -1243,6 +1278,65 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     end
     function BaseGrid.IsPreview() return preview ~= nil end
     function BaseGrid.PreviewName() return preview end
+
+    function BaseGrid.ActionName(header)
+        if IsInBattleground() then
+            if grid:IsShown() and not preview then return T("Close Grid") end
+            return T("Open Grid")
+        end
+        if preview then return T("End Preview") end
+        return header == true and T("Preview Grid") or T("Preview")
+    end
+
+    function BaseGrid.ActionTip()
+        if IsInBattleground() then
+            return T("Toggle the live grid for this battleground. Its buttons send real calls. Your saved window style stays the same.")
+        end
+        return T("Shows the grid for the map picked on the Tactical Grid page. Nothing is sent.")
+    end
+
+    -- Some maps publish their points after the loading screen. Retry only
+    -- the requested opening. AREA_POIS_UPDATED can also complete it sooner.
+    local function RetryOpen(id, remaining)
+        C_Timer.After(1, function()
+            if retryID ~= id or not IsInBattleground() or grid:IsShown() then return end
+            if InCombatLockdown() then return end -- PLAYER_REGEN_ENABLED rebuilds
+            RebuildMacros()
+            if retryID ~= id or grid:IsShown() then return end
+            if remaining > 1 then
+                RetryOpen(id, remaining - 1)
+            else
+                openedThisMatch = false
+                print(CHAT_TAG .. T("No grid is available for this map yet. Try again later."))
+            end
+        end)
+    end
+
+    function BaseGrid.ToggleFromSettings()
+        local db = addonNamespace.IncDB
+        if not db then return end
+        if not IsInBattleground() then
+            if preview then BaseGrid.TogglePreview() else BaseGrid.TogglePreview(db.gridPreviewMap) end
+            return
+        end
+        if InCombatLockdown() then
+            print(CHAT_TAG .. T("The window can't be shown or hidden during combat."))
+            return
+        end
+        if grid:IsShown() and not preview then
+            CloseLiveGrid()
+            grid:Hide()
+            return
+        end
+        preview = nil
+        openedThisMatch, closedThisMatch, restoreMain = true, false, false
+        retryID = retryID + 1
+        RebuildMacros()
+        if not grid:IsShown() then
+            print(CHAT_TAG .. T("Waiting for battleground map data..."))
+            RetryOpen(retryID, 5)
+        end
+    end
 
     -- /incgrid: prints what the grid has on this map
     function BaseGrid.Debug()
@@ -1297,12 +1391,6 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     local flipSeen = { owner = {}, flips = {}, layout = nil }
     local previewStart = 0
 
-    local function SameBase(a, b)
-        if type(a) ~= "string" or type(b) ~= "string" then return false end
-        a, b = a:lower(), b:lower()
-        return a == b or a:find(b, 1, true) ~= nil or b:find(a, 1, true) ~= nil
-    end
-
     local function Clock(sec)
         sec = math.max(0, math.floor(sec + 0.5))
         return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
@@ -1348,9 +1436,13 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
             states = (layout.kind ~= "flag" and layout.kind ~= "objective") and PreviewStates(layout, mine) or {}
         else
             states = (BGMap.BaseStates and BGMap.BaseStates()) or {}
-            -- Eye of the Storm towers: the capture bar while you stand in one
-            local T = addonNamespace.Timers
-            if T and T.CaptureBar then pcall(T.CaptureBar, states) end
+        end
+        for _, state in ipairs(states) do
+            state.matchKey = addonNamespace.S.BaseKey(state.name)
+        end
+        if not preview then
+            local timers = addonNamespace.Timers
+            if timers and timers.CaptureBar then pcall(timers.CaptureBar, states) end
         end
         local now = GetTime()
         local alertText, alertLeft, flipAlertT
@@ -1358,16 +1450,7 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
             local row = rows[r]
             local st
             if row.spot and row.showCaptures and not row.spot.noCapture then
-                -- Exact name first, so "Dun Baldar" doesn't grab "Dun Baldar North Bunker"
-                local want = row.spot.name:lower()
-                for _, candidate in ipairs(states) do
-                    if type(candidate.name) == "string" and candidate.name:lower() == want then st = candidate break end
-                end
-                if not st then
-                    for _, candidate in ipairs(states) do
-                        if SameBase(candidate.name, row.spot.name) then st = candidate break end
-                    end
-                end
+                st = addonNamespace.S.MatchBase(states, row.matchKey)
             end
             if not st or not st.team then
                 if row.spot then ClearCapture(row) end
@@ -1488,10 +1571,12 @@ local function RebuildMacros(...) return addonNamespace.S.RebuildMacros(...) end
     reset:RegisterEvent("PLAYER_ENTERING_WORLD")
     reset:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_LEAVING_WORLD" then
+            retryID = retryID + 1
             if not InCombatLockdown() then grid:Hide() end
             return
         end
-        closedThisMatch = false
+        closedThisMatch, openedThisMatch, restoreMain = false, false, false
+        retryID = retryID + 1
         preview = nil
         lastSent = nil
         wipe(assaultSeen)

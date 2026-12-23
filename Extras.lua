@@ -15,17 +15,13 @@ local defaults = S.defaults
 
 -- ============================================================
 -- What's New window
--- Shows once per release, on the first login after an update (and on a new
--- install), so players actually find the new features. /incnew shows it again.
--- Update WHATS_NEW_ID and WHATS_NEW for each release.
--- ============================================================
-
-local WHATS_NEW_ID = "12.0.4"
+-- Returning players see these notes once per update. New installs use setup.
+-- Keep the release ID aligned with the version in IncCallout.toc.
+local WHATS_NEW_ID = "12.0.7"
 local WHATS_NEW = {
-    { T("All New PvP Stats"), T("The PvP Stats window is rebuilt from the ground up. The Overview shows your win rate, your last 20 matches and your win rate on every map. This Match shows the full scoreboard for every player, live while you play and saved for your recent matches, with team totals and match standouts. Plus a clickable Match History and your personal Records. Your characters are down the left side.") },
-    { T("PvP Stats Settings"), T("The Match Summary page in the settings is now the PvP Stats page. Pick which page the window opens on, how often the live scoreboard updates and how many full scoreboards to keep. Open it with /incstats or its own keybind.") },
-    { T("Full Match Button"), T("The End of Match Summary has a Full Match button that opens that match's full scoreboard.") },
-    { T("Update Notices"), T("When a newer Incoming-BG comes out, you get one popup letting you know, never in combat or during a match. Turn it off under Help in the settings.") },
+    { T("Live grid or preview?"), T("In a battleground, Open Grid brings up the current map with working callouts. Outside a match, Preview Grid lets you try the buttons without sending anything.") },
+    { T("Capture bars and timers"), T("Base names now match across languages, even when you turn off English base names. French clients recognize both Ecuries and Écuries.") },
+    { T("Darkspear Islands"), T("WoW Forever now finds the grid by instance ID when the translated map name is missing.") },
 }
 
 local WhatsNew = {}
@@ -58,21 +54,29 @@ do
         local intro = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         intro:SetPoint("TOP", title, "BOTTOM", 0, -6)
         intro:SetWidth(390)
-        intro:SetText(T("Here's what's new. Every feature can be turned on or off in the settings."))
+        intro:SetText(T("Tactical Grid and language fixes"))
 
         frame.rows = {}
-        local y = -56
+        local y = -44 - math.max(12, intro:GetStringHeight())
         for i, item in ipairs(WHATS_NEW) do
             local name = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
             name:SetPoint("TOPLEFT", frame, "TOPLEFT", 22, y)
+            name:SetWidth(386)
+            name:SetJustifyH("LEFT")
             name:SetText(item[1])
             local text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             text:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
             text:SetWidth(386)
             text:SetJustifyH("LEFT")
             text:SetText(item[2])
-            y = y - 18 - math.max(12, text:GetStringHeight()) - 6
+            y = y - math.max(16, name:GetStringHeight()) - math.max(12, text:GetStringHeight()) - 8
         end
+
+        local credit = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        credit:SetPoint("TOPLEFT", frame, "TOPLEFT", 22, y - 3)
+        credit:SetWidth(386)
+        credit:SetText(T("Thanks to moust4ki for the Grid and language fixes!"))
+        y = y - math.max(12, credit:GetStringHeight()) - 12
 
         -- One time choice: try the Tactical Grid or keep the classic window.
         -- Most players never open the settings, so this is where they choose.
@@ -179,7 +183,8 @@ do
         if not frame then Build() end
         ApplyLook()
         local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
-        frame.title:SetText(T("Incoming BG  |  What's New") .. ((type(version) == "string" and version ~= "") and ("  (v" .. version .. ")") or ""))
+        if type(version) ~= "string" or version == "" then version = WHATS_NEW_ID end
+        frame.title:SetText(T("Incoming BG  |  What's New") .. "  (v" .. version .. ")")
         -- The grid question shows until it's answered, for anyone on the classic window
         local db = addonNamespace.IncDB
         local ask = db and not db.gridPromptAnswered and (db.windowStyle or "classic") == "classic"
@@ -206,6 +211,8 @@ do
         if IsInPvP() then return end
         checked = true
         C_Timer.After(4, function()
+            local g = addonNamespace.DB and addonNamespace.DB.global
+            if not g or g.showWhatsNew == false or g.whatsNewSeen == WHATS_NEW_ID then return end
             if InCombatLockdown() or IsInPvP() then
                 checked = false   -- try again on the next loading screen
                 return

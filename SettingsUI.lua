@@ -586,9 +586,10 @@ closeButton:SetScript("OnLeave", function(s) s:SetBackdropColor(0, 0, 0, 0.65) e
 
 -- Each preview button runs the same setting as its page, by path
 local PREVIEWS = {
-    { label = T("Tactical Grid"), stop = T("End Grid"), path = { "gridSettings", "preview" },
-      on = function() return S.BaseGrid and S.BaseGrid.IsPreview and S.BaseGrid.IsPreview() end,
-      tip = T("Shows the grid for the map picked on the Tactical Grid page. Nothing is sent.") },
+    { label = T("Tactical Grid"), path = { "gridSettings", "preview" },
+      on = function() return S.BaseGrid.IsShown() end,
+      action = function() return S.BaseGrid.ActionName(true) end,
+      tip = function() return S.BaseGrid.ActionTip() end },
     { label = T("Battleground Map"), stop = T("End Map"), path = { "mapSettings", "mapPreview" },
       on = function() return S.BGMap and S.BGMap.IsPreview and S.BGMap.IsPreview() end,
       tip = T("A pretend match on the battleground picked on the Battleground Map page: bases, flags or carts. Nothing is sent.") },
@@ -686,7 +687,7 @@ for i, p in ipairs(PREVIEWS) do
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         local g = P.gold or TEXT
         GameTooltip:SetText(p.label, g[1], g[2], g[3])
-        GameTooltip:AddLine(p.tip, 1, 1, 1, true)
+        GameTooltip:AddLine(type(p.tip) == "function" and p.tip() or p.tip, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     previewButtons[i] = b
@@ -696,7 +697,7 @@ local function UpdatePreviewButtons()
     for i, p in ipairs(PREVIEWS) do
         local b = previewButtons[i]
         local on = p.on and p.on()
-        b.t:SetText(on and (p.stop or p.label) or p.label)
+        b.t:SetText(p.action and p.action() or (on and (p.stop or p.label) or p.label))
         if on then
             b:SetBackdropBorderColor(1, 1, 1, 0.9)
         else

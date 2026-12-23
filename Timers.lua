@@ -242,14 +242,8 @@ end
 -- The tower you're standing in: by subzone name, else the closest one
 local function TowerHere(states)
     local sub = GetSubZoneText and GetSubZoneText() or ""
-    if type(sub) == "string" and sub ~= "" and not IsSecretValue(sub) then
-        local want = sub:lower()
-        for _, st in ipairs(states) do
-            if type(st.name) == "string" and (st.name:lower() == want or want:find(st.name:lower(), 1, true) or st.name:lower():find(want, 1, true)) then
-                return st
-            end
-        end
-    end
+    local matched = S.MatchBase(states, S.BaseKey(sub))
+    if matched then return matched end
     local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local okP, pos = pcall(function() return mapID and C_Map.GetPlayerMapPosition(mapID, "player") end)
     if not (okP and pos and pos.GetXY) then return nil end

@@ -1,6 +1,6 @@
 -- Incoming-BG
 -- Made by Sharpedge_Gaming
--- v12.0.5
+-- v12.0.7
 
 local addonName, addonNamespace = ...
 
@@ -45,7 +45,19 @@ do
     local english = (loc == "enUS" or loc == "enGB")
     local exact, folded
 
+    -- Map labels sometimes omit accents found in LibBabble. Only fold
+    -- for comparisons. Leave the original strings intact for local calls.
+    local latin = {}
+    for plain, letters in pairs({
+        a = "ÀÁÂÃÄÅàáâãäå", c = "Çç", e = "ÈÉÊËèéêë",
+        i = "ÌÍÎÏìíîï", n = "Ññ", o = "ÒÓÔÕÖØòóôõöø",
+        u = "ÙÚÛÜùúûü", y = "ÝŸýÿ", oe = "Œœ", ae = "Ææ", ss = "ß",
+    }) do
+        for ch in letters:gmatch("[\194-\223][\128-\191]") do latin[ch] = plain end
+    end
     local function Fold(text)
+        text = text:gsub("[\194-\223][\128-\191]", latin)
+        text = text:gsub("\204[\128-\136\138\167]", "")
         text = string.lower(text)
         text = text:gsub("\226\128\153", "'"):gsub("\226\128\152", "'"):gsub("`", "'")
         text = text:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
@@ -81,10 +93,33 @@ do
 
     -- English name for a place, or the name unchanged when unknown
     function S.EnglishPlace(name)
-        if english or type(name) ~= "string" or name == "" then return name end
+        if english or type(name) ~= "string" then return name end
         if issecretvalue and issecretvalue(name) then return name end
+        if name == "" then return name end
         Load()
         return exact[name] or folded[Fold(name)] or name
+    end
+
+    -- Grid rows can be either English or localized. Resolve both sides
+    -- independently of the outgoing chat setting.
+    function S.BaseKey(name)
+        if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return nil end
+        local key = Fold(S.EnglishPlace(name))
+        if key ~= "" then return key end
+    end
+
+    -- Exact matches beat partial ones. Never guess between two bunkers.
+    function S.MatchBase(states, key)
+        if not key then return nil end
+        local partial
+        for _, state in ipairs(states) do
+            local other = state.matchKey
+            if other == key then return state end
+            if other and (key:find(other, 1, true) or other:find(key, 1, true)) then
+                if partial == nil then partial = state else partial = false end
+            end
+        end
+        return partial or nil
     end
 
     -- The name a call should send: English unless the player turned that off
@@ -96,6 +131,7 @@ do
 
     -- Battlegrounds by instance, for names the library doesn't know
     local BY_INSTANCE = {
+        [2997] = "Darkspear Islands",
         [30] = "Alterac Valley", [489] = "Warsong Gulch", [2106] = "Warsong Gulch",
         [529] = "Arathi Basin", [2107] = "Arathi Basin", [1681] = "Arathi Blizzard",
         [566] = "Eye of the Storm", [968] = "Eye of the Storm", [628] = "Isle of Conquest",
@@ -109,7 +145,7 @@ do
         local en = S.EnglishPlace(zone)
         if en ~= zone then return en end
         local okI, id = pcall(function() return select(8, GetInstanceInfo()) end)
-        if okI and id and BY_INSTANCE[id] then return BY_INSTANCE[id] end
+        if okI and type(id) == "number" and not (issecretvalue and issecretvalue(id)) and BY_INSTANCE[id] then return BY_INSTANCE[id] end
         return zone
     end
 end

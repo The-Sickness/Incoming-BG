@@ -660,6 +660,7 @@ local options = {
                 },
                 previewMap = {
                     type = "select", name = "Preview Map", order = 4.5,
+                    disabled = function() return S.IsInBattleground() end,
                     desc = "Pick a battleground to see its grid outside a match.",
                     values = function()
                         local v = {}
@@ -684,16 +685,9 @@ local options = {
                 },
                 preview = {
                     type = "execute", order = 5,
-                    name = function() return (S.BaseGrid and S.BaseGrid.IsPreview()) and "End Preview" or "Preview" end,
-                    desc = "Shows the chosen map's grid so you can see it and place it before you queue. Nothing is sent: the line at the bottom of the grid shows what each button would say.",
-                    func = function()
-                        if not S.BaseGrid then return end
-                        if S.BaseGrid.IsPreview() then
-                            S.BaseGrid.TogglePreview()
-                        else
-                            S.BaseGrid.TogglePreview(addonNamespace.IncDB.gridPreviewMap or "Arathi Basin")
-                        end
-                    end,
+                    name = function() return S.BaseGrid.ActionName() end,
+                    desc = function() return S.BaseGrid.ActionTip() end,
+                    func = function() S.BaseGrid.ToggleFromSettings() end,
                 },
                 messagesHeader = { type = "header", name = "Grid Messages", order = 20 },
                 messagesInfo = {

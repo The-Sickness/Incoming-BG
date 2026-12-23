@@ -4,6 +4,7 @@
 -- as the settings window. The numbers come from Stats.lua.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 local Stats = S and S.Stats

@@ -2,6 +2,7 @@
 -- PvP stats window, match history, session tracking and the end of match summary.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
@@ -156,18 +157,32 @@ end
 local pvpUILoaded = false
 local statsErrorReported = false
 
+-- A missing optional API on Forever should only affect its own group.
+-- Keep diagnostic group names in memory, never secret error values.
+local collectors = {
+    { "currency", CollectCurrencyStats }, { "battleground", CollectBGStats },
+    { "rated", CollectRatedStats }, { "misc", CollectMiscStats },
+}
+Stats.unavailableGroups = {}
+
+local function CharacterStore()
+    local global = addonNamespace.DB.global
+    global.characters = global.characters or {}
+    return global.characters
+end
+
 local function SavePvPStats()
     if InCombatLockdown() or not addonNamespace.DB then return false end
     local key = GetCharacterKey()
     if not key then return false end
 
-    if not pvpUILoaded then
+    if not S.IS_FOREVER and not pvpUILoaded then
         local _, loaded = C_AddOns.IsAddOnLoaded("Blizzard_PVPUI")
         if not loaded then C_AddOns.LoadAddOn("Blizzard_PVPUI") end
         pvpUILoaded = true
     end
 
-    local chars = addonNamespace.DB.global.characters
+    local chars = CharacterStore()
     local s = chars[key] or {}
     chars[key] = s
 
@@ -176,16 +191,22 @@ local function SavePvPStats()
         s.class = class
         local cc = RAID_CLASS_COLORS[class]
         s.classColor = { r = cc and cc.r or 1, g = cc and cc.g or 1, b = cc and cc.b or 1 }
-        CollectCurrencyStats(s)
-        CollectBGStats(s)
-        CollectRatedStats(s)
-        CollectMiscStats(s)
+        for _, group in ipairs(collectors) do
+            if S.IS_FOREVER then
+                local success = pcall(group[2], s)
+                Stats.unavailableGroups[group[1]] = not success or nil
+            else
+                group[2](s)
+            end
+        end
         s.level = UnitLevel("player")
         s.faction = UnitFactionGroup("player")
         local okSpec, specIndex = pcall(GetSpecialization)
-        if okSpec and type(specIndex) == "number" then
-            local _, specName = GetSpecializationInfo(specIndex)
-            s.specName = specName
+        if okSpec and type(specIndex) == "number" and not IsSecretValue(specIndex) then
+            local okI, _, specName = pcall(GetSpecializationInfo, specIndex)
+            if okI and type(specName) == "string" and not IsSecretValue(specName) then
+                s.specName = specName
+            end
         end
         -- Readable is defined further down the file, so check here directly
         local function Plain(v) return type(v) == "number" and not IsSecretValue(v) end
@@ -209,7 +230,7 @@ local characterList = {}
 local function RebuildCharacterList()
     wipe(characterList)
     if not addonNamespace.DB then return end
-    for key in pairs(addonNamespace.DB.global.characters) do
+    for key in pairs(CharacterStore()) do
         characterList[#characterList + 1] = key
     end
     table.sort(characterList)
@@ -225,7 +246,7 @@ local ACEDB_KEYS = {
 
 local function MigrateOldStats()
     if not addonNamespace.DB or type(IncCalloutDB) ~= "table" then return end
-    local chars = addonNamespace.DB.global.characters
+    local chars = CharacterStore()
     for key, value in pairs(IncCalloutDB) do
         if type(key) == "string" and type(value) == "table" and not ACEDB_KEYS[key]
             and (value.class ~= nil or value.conquestValue ~= nil or value.bgPlayed ~= nil) then
@@ -525,8 +546,8 @@ end
 -- Copies the readable parts of your own scoreboard line into the summary
 local function CaptureScoreboard(sum)
     if not (C_PvP and C_PvP.GetScoreInfoByPlayerGuid) then return end
-    local guid = UnitGUID("player")
-    if not guid then return end
+    local okGuid, guid = pcall(UnitGUID, "player")
+    if not okGuid or IsSecretValue(guid) or not guid then return end
     local ok, info = pcall(C_PvP.GetScoreInfoByPlayerGuid, guid)
     if not ok or type(info) ~= "table" then return end
     local fields = { "killingBlows", "honorableKills", "deaths", "damageDone", "healingDone", "rating", "ratingChange" }
@@ -656,7 +677,7 @@ local function ReadMatch()
         local okF, f = pcall(GetBattlefieldArenaFaction)
         m.myFaction = okF and Num(f) or ((UnitFactionGroup("player") == "Alliance") and 1 or 0)
     end
-    local okD, d = pcall(C_PvP.GetActiveMatchDuration)
+    local okD, d = pcall(C_PvP and C_PvP.GetActiveMatchDuration)
     m.duration = okD and Num(d) or nil
     if S.GetBGScore then
         local a, h, amax, hmax = S.GetBGScore()
@@ -664,8 +685,8 @@ local function ReadMatch()
     end
     local okSpec, specIndex = pcall(GetSpecialization)
     if okSpec and Num(specIndex) then
-        local _, specName = GetSpecializationInfo(specIndex)
-        m.mySpec = Str(specName)
+        local okI, _, specName = pcall(GetSpecializationInfo, specIndex)
+        if okI then m.mySpec = Str(specName) end
     end
     return m
 end
@@ -739,6 +760,18 @@ function Stats.OnCurrencyChanged(currencyType, quantity, quantityChange)
     end
 end
 
+-- Forever can provide the player's indexed row even when GUID lookup
+-- isn't available. Feed the snapshot into the same reconciliation path.
+local function SyncForeverRow(match)
+    if not S.IS_FOREVER then return end
+    for _, row in ipairs(match.players) do
+        if row.me and Readable(row.honor) then
+            SyncHonor(row.honor)
+            return
+        end
+    end
+end
+
 -- Scoreboard numbers settle a moment after the match ends
 function Stats.OnScoreUpdate()
     if not (lastMatchEntry and matchCompleteTime and IsInPvP()) then return end
@@ -747,7 +780,10 @@ function Stats.OnScoreUpdate()
     -- Damage and healing often unlock once the match is over
     if lastMatchDetail then
         local ok, fresh = pcall(ReadMatch)
-        if ok and fresh then MergeMatch(lastMatchDetail, fresh) end
+        if ok and fresh then
+            SyncForeverRow(fresh)
+            MergeMatch(lastMatchDetail, fresh)
+        end
         RenderWindow()
     end
 end
@@ -803,7 +839,7 @@ function Stats.OnMatchComplete(winner, duration)
     if not addonNamespace.DB or not IsInPvP() then return end
     local key = GetCharacterKey()
     if not key then return end
-    local chars = addonNamespace.DB.global.characters
+    local chars = CharacterStore()
     local s = chars[key] or {}
     chars[key] = s
     s.history = s.history or {}
@@ -811,6 +847,10 @@ function Stats.OnMatchComplete(winner, duration)
     local name, instanceType = GetInstanceInfo()
     local won
     local okTeam, myTeam = pcall(GetBattlefieldArenaFaction)
+    if S.IS_FOREVER and addonNamespace.GetMyScoreboardTeam then
+        local team = addonNamespace.GetMyScoreboardTeam()
+        if team == 0 or team == 1 then okTeam, myTeam = true, team end
+    end
     if Readable(winner) and okTeam and Readable(myTeam) then
         if winner == myTeam then
             won = true
@@ -819,7 +859,7 @@ function Stats.OnMatchComplete(winner, duration)
         end
     end
     if not Readable(duration) then
-        local ok, d = pcall(C_PvP.GetActiveMatchDuration)
+        local ok, d = pcall(C_PvP and C_PvP.GetActiveMatchDuration)
         duration = (ok and Readable(d)) and d or nil
     end
 
@@ -868,6 +908,7 @@ function Stats.OnMatchComplete(winner, duration)
     -- The full scoreboard for the PvP Stats window, last 50 matches
     local okM, detail = pcall(ReadMatch)
     if okM and detail then
+        SyncForeverRow(detail)
         detail.live = nil
         detail.map, detail.kind, detail.won = entry.map, entry.kind, won
         detail.duration = duration or detail.duration

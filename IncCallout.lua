@@ -370,6 +370,23 @@ local function IsSecretValue(v)
     return issecretvalue and issecretvalue(v) or false
 end
 
+-- Forever uses the second name field for a surname. Retail callers need
+-- the original name and realm separately. Never join restricted values.
+function addonNamespace.S.UnitName(unit)
+    if not addonNamespace.S.IS_FOREVER then return UnitName(unit) end
+    local first, last = UnitName(unit)
+    if IsSecretValue(first) or IsSecretValue(last) then return nil end
+    if type(first) ~= "string" or first == "" then return nil end
+    if type(last) ~= "string" or last == "" then return first end
+    return first .. " " .. last
+end
+
+-- The healer list uses realm-qualified names on Retail.
+function addonNamespace.S.GroupName(unit)
+    if addonNamespace.S.IS_FOREVER then return addonNamespace.S.UnitName(unit) end
+    return GetUnitName(unit, true)
+end
+
 -- Button Tooltips off (Window settings) hides every tooltip on the main
 -- window and the Tactical Grid
 -- The friendly player nameplate setting. Midnight no longer answers to the
@@ -613,12 +630,19 @@ local function GetShareChatCmd()
 end
 
 local function GetCharacterKey()
-    local name = UnitName("player")
+    local name = addonNamespace.S.UnitName("player")
+    if IsSecretValue(name) or type(name) ~= "string" or name == "" then return nil end
     local realm = GetNormalizedRealmName and GetNormalizedRealmName()
-    if not realm or realm == "" then
-        realm = (GetRealmName() or ""):gsub("%s+", "")
+    if IsSecretValue(realm) then return nil end
+    if type(realm) ~= "string" or realm == "" then
+        realm = GetRealmName and GetRealmName()
+        if IsSecretValue(realm) then return nil end
+        realm = type(realm) == "string" and realm:gsub("%s+", "") or ""
     end
-    if not name or realm == "" then return nil end
+    if realm == "" then
+        if not addonNamespace.S.IS_FOREVER then return nil end
+        realm = "Forever"
+    end
     return name .. "-" .. realm
 end
 
@@ -1435,7 +1459,7 @@ end
 local function FriendlyUnitFor(name)
     if type(name) ~= "string" or IsSecretValue(name) then return nil end
     local function Is(unit)
-        local ok, n = pcall(UnitName, unit)
+        local ok, n = pcall(addonNamespace.S.UnitName, unit)
         return ok and not IsSecretValue(n) and n == name
     end
     if Is("player") then return "player" end
@@ -1792,8 +1816,8 @@ local function ConsiderHealer(unit)
     pcall(function()
         if not UnitExists(unit) then return end
         if UnitGroupRolesAssigned(unit) ~= "HEALER" then return end
-        local name = GetUnitName(unit, true)
-        if name and not healerNameCache[name] then
+        local name = addonNamespace.S.GroupName(unit)
+        if not IsSecretValue(name) and name and not healerNameCache[name] then
             healerNameCache[name] = true
             healerNameList[#healerNameList + 1] = name
         end
@@ -2539,7 +2563,7 @@ local function IsFriendlyHealer(unit)
     local friend = Plain(UnitIsFriend, "player", unit)
     if friend == false then return false end
     if friend == true and Plain(UnitGroupRolesAssigned, unit) == "HEALER" then return true end
-    local okN, name, realm = pcall(UnitName, unit)
+    local okN, name, realm = pcall(addonNamespace.S.UnitName, unit)
     if not okN or type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return false end
     if type(realm) ~= "string" or (issecretvalue and issecretvalue(realm)) or realm == "" then realm = nil end
     local full = realm and (name .. "-" .. realm) or name
@@ -2852,8 +2876,9 @@ do
     local cachedTeam = nil
 
     local function MyNames()
-        local ok, name = pcall(UnitName, "player")
+        local ok, name = pcall(addonNamespace.S.UnitName, "player")
         if not ok or type(name) ~= "string" or IsSecretValue(name) then return nil end
+        if addonNamespace.S.IS_FOREVER then return name, nil end
         local okR, realm = pcall(GetNormalizedRealmName)
         if not okR or type(realm) ~= "string" or IsSecretValue(realm) then realm = nil end
         return name, realm
@@ -2864,6 +2889,7 @@ do
         if type(fullName) ~= "string" or IsSecretValue(fullName) then return false end
         local me, myRealm = MyNames()
         if not me then return false end
+        if addonNamespace.S.IS_FOREVER then return fullName == me end
         local short, realm = fullName:match("^([^%-]+)%-?(.*)$")
         if short ~= me then return false end
         if realm == nil or realm == "" or not myRealm then return true end

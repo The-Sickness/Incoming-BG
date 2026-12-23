@@ -2,6 +2,7 @@
 -- Battleground map window: map art, team dots, bases, flags, objectives, team calls, markers and base alerts.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
@@ -351,7 +352,7 @@ local timerScoreText = S.timerScoreText
     local function IsHealer(unit)
         local ok, result = pcall(function() return UnitGroupRolesAssigned(unit) == "HEALER" end)
         if ok then return result and true or false end
-        local okName, name = pcall(GetUnitName, unit, true)
+        local okName, name = pcall(S.GroupName, unit)
         if okName and type(name) == "string" and not IsSecret(name) then
             return healerNameCache[name] and true or false
         end
@@ -1292,9 +1293,36 @@ local timerScoreText = S.timerScoreText
                 best, bestTeam, bestClass = short, "enemy", class
             end
         end
-        for short, class in pairs(FriendlyNames()) do
+        local friends = FriendlyNames()
+        for short, class in pairs(friends) do
             if #short >= 2 and (not best or #short > #best) and HasWord(text, short) then
                 best, bestTeam, bestClass = short, "friendly", class or nil
+            end
+        end
+        -- Full names always win. Some Forever flag messages have just
+        -- a first name. Only use it when unique across both known teams.
+        if not best and S.IS_FOREVER then
+            local aliases = {}
+            local function Index(full, team, class)
+                local first = full:match("^(%S+)%s")
+                if not first or #first < 2 then return end
+                if aliases[first] ~= nil or friends[first] ~= nil or enemies[first]
+                    or (addonNamespace.IsAmbiguousEnemy and addonNamespace.IsAmbiguousEnemy(full)) then
+                    aliases[first] = false
+                else
+                    aliases[first] = { name = full, team = team, class = class }
+                end
+            end
+            for full, class in pairs(friends) do Index(full, "friendly", class) end
+            for full, e in pairs(enemies) do Index(full, "enemy", e.class) end
+            for first, candidate in pairs(aliases) do
+                if candidate and HasWord(text, first) then
+                    if best then return nil end
+                    best, bestTeam = candidate.name, candidate.team
+                    if not IsSecret(candidate.class) and type(candidate.class) == "string" then
+                        bestClass = candidate.class
+                    end
+                end
             end
         end
         return best, bestTeam, bestClass
@@ -2362,7 +2390,8 @@ local timerScoreText = S.timerScoreText
         for _, unit in ipairs(units) do
             pcall(function()
                 local r, g, b = ClassRGB(unit)
-                GameTooltip:AddLine(UnitName(unit), r, g, b)
+                local name = UnitName(unit)
+                if not IsSecret(name) and name then GameTooltip:AddLine(name, r, g, b) end
             end)
         end
         GameTooltip:Show()

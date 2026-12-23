@@ -2,6 +2,7 @@
 -- Enemy spec labels on nameplates.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 
@@ -106,7 +107,9 @@ local function UpdateSpecLabel(unit)
 
     -- Fails quietly if the name is ever secret, for example during combat
     local okName, short = pcall(function()
-        return (UnitName(unit):gsub("%-.*$", ""))
+        local name = UnitName(unit)
+        if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return nil end
+        return (name:gsub("%-.*$", ""))
     end)
     if not okName or not short or short == "" then
         HideSpecLabel(unitFrame)

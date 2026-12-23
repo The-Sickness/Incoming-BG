@@ -25,6 +25,7 @@
 --    show live health for the whole team at once.
 
 local addonName, addonNamespace = ...
+local UnitName = addonNamespace.S.UnitName
 local T, TF = addonNamespace.T, addonNamespace.TF   -- translations
 local S = addonNamespace.S
 

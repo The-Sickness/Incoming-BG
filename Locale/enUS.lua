@@ -854,3 +854,19 @@ L["Zerg incoming"] = true
 L["|cff00ff00Tactical Grid is on.|r It pops up on maps that have one. Want timers too? Pick Both under Tactical Grid, Window Style."] = true
 L["|cffffd100Main window:|r quick calls where you're standing, keybinds, timers and flag info. Works on every map.\n|cffffd100Tactical Grid:|r a button for every spot on the map, on the maps that have one: Arathi Basin, Eye of the Storm, Battle for Gilneas, Darkspear Islands, Isle of Conquest, Warsong Gulch, Twin Peaks and Alterac Valley, plus maps like Deepwind Gorge. On every other map you get the main window.\n"] = true
 L["|cffffd100Main window:|r quick calls where you're standing, keybinds, timers and flag info. Works on every map.\n|cffffd100Tactical Grid:|r a button for every spot on the map, on the maps that have one: Warsong Gulch, Arathi Basin, Darkspear Islands and Alterac Valley. On every other map you get the main window.\n"] = true
+
+-- 12.0.7
+L["Open Grid"] = true
+L["Close Grid"] = true
+L["Toggle the live grid for this battleground. Its buttons send real calls. Your saved window style stays the same."] = true
+L["Previews are only available outside battlegrounds."] = true
+L["Waiting for battleground map data..."] = true
+L["No grid is available for this map yet. Try again later."] = true
+L["Tactical Grid and language fixes"] = true
+L["Live grid or preview?"] = true
+L["In a battleground, Open Grid brings up the current map with working callouts. Outside a match, Preview Grid lets you try the buttons without sending anything."] = true
+L["Capture bars and timers"] = true
+L["Base names now match across languages, even when you turn off English base names. French clients recognize both Ecuries and Écuries."] = true
+L["Darkspear Islands"] = true
+L["WoW Forever now finds the grid by instance ID when the translated map name is missing."] = true
+L["Thanks to moust4ki for the Grid and language fixes!"] = true

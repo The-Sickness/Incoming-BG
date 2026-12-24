@@ -2,7 +2,7 @@
 ## Title: Incoming-BG
 ## Author: Sharpedge_Gaming
 ## X-License: All Rights Reserved
-## Version: 12.0.6
+## Version: 12.0.7
 ## Notes: GUI for calling out Inc's
 ## X-Category: Battlegrounds/PvP, Chat/Communication
 ## IconTexture: 975742

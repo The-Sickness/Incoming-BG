@@ -236,6 +236,7 @@ local defaults = {
         pickerSide       = "auto",
         bgMap            = { enabled = true, width = 320, alpha = 1, locked = false, showBases = true, showHealers = true, showCalls = true, clickMarks = true, showFlags = true, showBaseNames = true, showWinTimer = true, showObjectives = true },
         enemySpecLabels  = true,
+        gamepadCompat    = true,   -- only does something with the game's gamepad interface on (Gamepad.lua)
         minimap          = { hide = false, minimapPos = 45 },
 
         -- Window behavior

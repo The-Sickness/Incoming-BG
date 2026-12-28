@@ -1346,6 +1346,15 @@ local options = {
                     get = function() return addonNamespace.IncDB.updateNotice ~= false end,
                     set = function(_, v) addonNamespace.IncDB.updateNotice = v end,
                 },
+                gamepadCompat = {
+                    type = "toggle", name = "Gamepad Compatibility", order = 7, width = "full",
+                    desc = "Only does something while the game's gamepad interface is on. Turns off the tooltip that interface shows by itself for each new buff or debuff, because with add-ons it can cause a stream of errors. Your buffs still show as usual, and the game's own setting comes back when you leave the gamepad interface, log out or turn this off.",
+                    get = function() return addonNamespace.IncDB.gamepadCompat ~= false end,
+                    set = function(_, v)
+                        addonNamespace.IncDB.gamepadCompat = v
+                        addonNamespace.Gamepad.Apply()   -- waits for the end of combat if needed
+                    end,
+                },
                 commands = {
                     type = "description", order = 10, fontSize = "medium",
                     name = "\n|cffffd100Chat commands|r\n/inc   show or hide the main window\n/inc config   open these settings\n/inc report   the problem report\n/inc setup   run the quick setup again\n/incmap   show or hide the battleground map\n/incenemy   show or hide the Enemy Team panel\n/incenemy test   a test enemy team\n/incstats   open or close PvP Stats\n/incnew   What's New\n",

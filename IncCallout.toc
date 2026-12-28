@@ -47,6 +47,7 @@ Locale\ruRU.lua
 Locale\zhCN.lua
 Locale\zhTW.lua
 
+Gamepad.lua
 IncCallout.lua
 Picker.lua
 Grid.lua
